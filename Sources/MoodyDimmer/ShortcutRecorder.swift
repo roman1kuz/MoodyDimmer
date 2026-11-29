@@ -4,8 +4,9 @@ import AppKit
 /// It's a non-activating panel (like Spotlight): it takes keyboard input without activating the app,
 /// which macOS may refuse for a menu bar app.
 final class ShortcutRecorder: NSObject, NSWindowDelegate {
-    /// Called with the new shortcut, or nil when it was removed. Not called on cancel.
-    var onRecord: ((Shortcut?) -> Void)?
+    /// Called with the new shortcut, or nil when it was removed. Not called on cancel. Returns why the shortcut can't
+    /// be used (the panel shows it and waits for another one), or nil when it was taken.
+    var onRecord: ((Shortcut?) -> String?)?
 
     private var panel: NSPanel?
     private var monitor: Any?
@@ -53,12 +54,16 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
         case 53:                       // Esc
             close()
         case 51, 117:                  // Delete, Forward Delete
-            onRecord?(nil)
+            _ = onRecord?(nil)
             close()
         default:
             if let shortcut = Shortcut(event: event) {
-                onRecord?(shortcut)
-                close()
+                if let problem = onRecord?(shortcut) {
+                    hint.stringValue = "\(shortcut.display): \(problem)"
+                    NSSound.beep()
+                } else {
+                    close()
+                }
             } else {
                 hint.stringValue = L("Use at least one of ⌘, ⌥ or ⌃")
                 NSSound.beep()

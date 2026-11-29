@@ -38,6 +38,9 @@
 "Press the new shortcut" = "Pulsa el nuevo atajo";
 "Esc to cancel, Delete to remove" = "Esc para cancelar, Suprimir para quitarlo";
 "Use at least one of ⌘, ⌥ or ⌃" = "Usa al menos una de las teclas ⌘, ⌥ o ⌃";
+"used by macOS, try another one" = "lo usa macOS, prueba otro";
+"can't be used, try another one" = "no se puede usar, prueba otro";
+"unavailable" = "no disponible";
 
 /* Updates */
 "Check for Updates…" = "Buscar actualizaciones…";

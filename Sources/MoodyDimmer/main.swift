@@ -60,7 +60,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.shake.reset()
             self?.peek.buttonPressed()
         }
-        recorder.onRecord = { [weak self] shortcut in self?.settings.shortcut = shortcut }
+        // A new shortcut is tried before it's saved: one macOS uses, or one that can't be registered, is refused
+        // and the current one keeps working.
+        recorder.onRecord = { [weak self] shortcut in
+            guard let self else { return nil }
+            if let shortcut {
+                if HotKey.isTakenBySystem(shortcut) { return L("used by macOS, try another one") }
+                if !self.hotKey.register(shortcut) {
+                    self.hotKey.register(self.settings.shortcut)
+                    return L("can't be used, try another one")
+                }
+            }
+            self.settings.shortcut = shortcut
+            return nil
+        }
         menu.onChangeShortcut = { [weak self] in self?.recorder.show() }
         updateQuickToggle()
 
@@ -82,7 +95,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var peekActive: Bool { settings.highlightUnderPointer && settings.enabled }
 
     private func updateQuickToggle() {
-        hotKey.register(settings.shortcut)
+        // The saved shortcut may have been taken since (macOS's own shortcuts were changed): the menu says so.
+        let registered = hotKey.register(settings.shortcut)
+        menu.shortcutUnavailable = !registered || settings.shortcut.map(HotKey.isTakenBySystem) == true
         if !settings.shakeToToggle { shake.reset() }
         updatePointerMonitor()
     }

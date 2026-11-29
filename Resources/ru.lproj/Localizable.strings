@@ -38,6 +38,9 @@
 "Press the new shortcut" = "Нажмите новое сочетание клавиш";
 "Esc to cancel, Delete to remove" = "Esc — отмена, Delete — убрать сочетание";
 "Use at least one of ⌘, ⌥ or ⌃" = "Нужна хотя бы одна из клавиш ⌘, ⌥ или ⌃";
+"used by macOS, try another one" = "занято macOS, выберите другое";
+"can't be used, try another one" = "недоступно, выберите другое";
+"unavailable" = "недоступно";
 
 /* Updates */
 "Check for Updates…" = "Проверить обновления…";

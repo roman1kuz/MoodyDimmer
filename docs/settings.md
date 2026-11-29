@@ -140,7 +140,10 @@ Two ways to turn the effect on or off without opening the menu. Both work in any
 
 - **Keyboard Shortcut**: ⌃⌥⌘D by default. Click the item and press a new shortcut; it needs at least one of ⌘, ⌥ or
   ⌃. Esc cancels, Delete removes the shortcut. Letter keys are shown as in the Latin layout, whatever layout is
-  active.
+  active. A shortcut macOS already uses (Spotlight, Mission Control, screenshots and the like) is refused, and the
+  current one keeps working. If the saved shortcut stops working, for example after you change macOS's shortcuts,
+  the menu marks it as unavailable. Other apps' shortcuts can't be detected: if yours doesn't respond, another app
+  probably uses the same keys.
 - **Shake Pointer to Toggle**: shake the pointer quickly back and forth in place, in any direction (left and right, up
   and down or diagonally), two or three fast back-and-forth moves. Quick strokes matter (about a tenth of a second
   each), not width: anything from a short wiggle to a swing of about a third of the screen works, and a slight arc is

@@ -491,6 +491,10 @@ final class UpdateRow: MenuRow {
 final class StatusMenu: NSObject, NSMenuDelegate {
     var onMenuWillOpen: (() -> Void)?
     var onChangeShortcut: (() -> Void)?
+    /// The saved shortcut doesn't work (macOS uses it, or it couldn't be registered).
+    var shortcutUnavailable = false {
+        didSet { if shortcutUnavailable != oldValue { sync() } }
+    }
 
     private let settings: Settings
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -698,7 +702,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         tiledRow.isOn = settings.keepTiledBright
         peekRow.isOn = settings.highlightUnderPointer
         loginRow.isOn = SMAppService.mainApp.status == .enabled
-        shortcutItem.title = "\(L("Keyboard Shortcut")): \(settings.shortcut?.display ?? L("None"))…"
+        let unavailable = shortcutUnavailable && settings.shortcut != nil ? " (\(L("unavailable")))" : ""
+        shortcutItem.title = "\(L("Keyboard Shortcut")): \(settings.shortcut?.display ?? L("None"))\(unavailable)…"
         shakeRow.isOn = settings.shakeToToggle
         hapticsRow.isOn = settings.haptics
         dimRow.set(settings.dimStrength)

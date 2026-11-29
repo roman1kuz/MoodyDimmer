@@ -66,14 +66,20 @@ struct Shortcut: Equatable {
 }
 
 /// System-wide hotkey through the Carbon hotkey API: works in any app and needs no permission.
+///
+/// Carbon doesn't tell when another app or macOS already uses the same combination: registering it succeeds, and the
+/// presses go elsewhere. macOS's own shortcuts (Spotlight, Mission Control, screenshots…) can be checked through
+/// its list of symbolic hotkeys, so those are caught (`isTakenBySystem`); other apps' can't be.
 final class HotKey {
     var onPress: (() -> Void)?
     private var ref: EventHotKeyRef?
     private var handler: EventHandlerRef?
 
-    func register(_ shortcut: Shortcut?) {
+    /// Registers the shortcut in place of the current one; false when it couldn't be (nil: none, which is fine).
+    @discardableResult
+    func register(_ shortcut: Shortcut?) -> Bool {
         unregister()
-        guard let shortcut else { return }
+        guard let shortcut else { return true }
         if handler == nil {
             var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
             let me = Unmanaged.passUnretained(self).toOpaque()
@@ -85,7 +91,27 @@ final class HotKey {
         }
         let id = EventHotKeyID(signature: OSType(0x5044_494D), id: 1)  // "PDIM"
         let status = RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, id, GetApplicationEventTarget(), 0, &ref)
-        if status != noErr { log.error("couldn't register hotkey \(shortcut.display, privacy: .public): \(status)") }
+        guard status == noErr else {
+            log.error("couldn't register hotkey \(shortcut.display, privacy: .public): \(status)")
+            ref = nil
+            return false
+        }
+        return true
+    }
+
+    /// One of macOS's own shortcuts that's turned on (System Settings → Keyboard → Keyboard Shortcuts) uses the
+    /// same keys: macOS would get the presses instead.
+    static func isTakenBySystem(_ shortcut: Shortcut) -> Bool {
+        var array: Unmanaged<CFArray>?
+        guard CopySymbolicHotKeys(&array) == noErr,
+              let list = array?.takeRetainedValue() as? [[String: Any]] else { return false }
+        let mask = UInt32(cmdKey | optionKey | controlKey | shiftKey)
+        return list.contains { hotKey in
+            (hotKey[kHISymbolicHotKeyEnabled as String] as? Bool) == true
+                && (hotKey[kHISymbolicHotKeyCode as String] as? NSNumber)?.uint32Value == shortcut.keyCode
+                && ((hotKey[kHISymbolicHotKeyModifiers as String] as? NSNumber)?.uint32Value ?? 0) & mask
+                    == shortcut.modifiers & mask
+        }
     }
 
     func unregister() {

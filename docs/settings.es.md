@@ -149,7 +149,10 @@ permisos adicionales.
 
 - **Atajo de teclado**: ⌃⌥⌘D por defecto. Haz clic en el elemento y pulsa un atajo nuevo; debe incluir al menos una
   de las teclas ⌘, ⌥ o ⌃. Esc cancela, Suprimir quita el atajo. Las letras se muestran como en la distribución
-  latina, sea cual sea la distribución activa.
+  latina, sea cual sea la distribución activa. Un atajo que ya usa macOS (Spotlight, Mission Control, capturas y
+  similares) no se acepta, y el actual sigue funcionando. Si el atajo guardado deja de funcionar, por ejemplo tras
+  cambiar los atajos de macOS, el menú lo marca como no disponible. Los atajos de otras apps no se pueden detectar: si
+  el tuyo no responde, probablemente otra app usa las mismas teclas.
 - **Agitar el puntero para alternar**: agita el puntero rápido de un lado a otro sin moverlo del sitio, en cualquier
   dirección (izquierda y derecha, arriba y abajo o en diagonal), dos o tres vaivenes rápidos. Importa la rapidez de los
   vaivenes (alrededor de una décima de segundo cada uno), no la amplitud: sirve desde un movimiento corto hasta un
