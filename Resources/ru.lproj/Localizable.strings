@@ -47,6 +47,10 @@
 "Checking for Updates…" = "Проверка обновлений…";
 "Couldn't check for updates" = "Не удалось проверить обновления";
 "Check your internet connection or try again later." = "Проверьте подключение к интернету или попробуйте позже.";
+"GitHub is limiting requests from your network right now. Try again later." = "GitHub сейчас ограничивает запросы из вашей сети. Попробуйте позже.";
+"Approve Moody Dimmer in Login Items" = "Разрешите Moody Dimmer в объектах входа";
+"macOS needs your approval before Moody Dimmer can open at login. Turn it on in System Settings → General → Login Items." = "Чтобы Moody Dimmer открывался при входе, macOS нужно ваше разрешение. Включите его в «Системные настройки → Основные → Объекты входа».";
+"Open Login Items" = "Открыть объекты входа";
 "You're up to date" = "У вас последняя версия";
 "Moody Dimmer %@ is the latest version." = "Moody Dimmer %@ — последняя версия.";
 "Moody Dimmer %@ is available" = "Доступна Moody Dimmer %@";

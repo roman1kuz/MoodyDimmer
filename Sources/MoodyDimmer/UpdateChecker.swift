@@ -82,7 +82,13 @@ enum UpdateChecker {
         case .failure(let error):
             updateLog.error("update check failed: \(String(describing: error), privacy: .public)")
             alert.messageText = L("Couldn't check for updates")
-            alert.informativeText = L("Check your internet connection or try again later.")
+            // Unauthenticated GitHub API requests are limited to 60 an hour per IP address: on a shared network
+            // (an office, a VPN) the limit may already be used up. That isn't a connection problem.
+            if case CheckError.status(let code) = error, code == 403 || code == 429 {
+                alert.informativeText = L("GitHub is limiting requests from your network right now. Try again later.")
+            } else {
+                alert.informativeText = L("Check your internet connection or try again later.")
+            }
             alert.runModal()
 
         case .success(let release) where !isNewer(release.version, than: currentVersion):

@@ -178,7 +178,8 @@ ninguno, inglés. También puedes elegir *English*, *Русский* o *Español
 
 ## Abrir al iniciar sesión
 
-Abre Moody Dimmer al iniciar sesión.
+Abre Moody Dimmer al iniciar sesión. Si macOS pide aprobación antes, la app lo indica y abre *Ajustes del Sistema →
+General → Ítems de inicio*, donde lo activas.
 
 ## Buscar actualizaciones…
 

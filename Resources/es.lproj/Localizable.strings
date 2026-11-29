@@ -47,6 +47,10 @@
 "Checking for Updates…" = "Buscando actualizaciones…";
 "Couldn't check for updates" = "No se pudieron buscar actualizaciones";
 "Check your internet connection or try again later." = "Comprueba tu conexión a internet o inténtalo más tarde.";
+"GitHub is limiting requests from your network right now. Try again later." = "GitHub está limitando ahora las solicitudes desde tu red. Inténtalo más tarde.";
+"Approve Moody Dimmer in Login Items" = "Aprueba Moody Dimmer en los ítems de inicio";
+"macOS needs your approval before Moody Dimmer can open at login. Turn it on in System Settings → General → Login Items." = "macOS necesita tu aprobación para que Moody Dimmer se abra al iniciar sesión. Actívalo en Ajustes del Sistema → General → Ítems de inicio.";
+"Open Login Items" = "Abrir ítems de inicio";
 "You're up to date" = "Tienes la última versión";
 "Moody Dimmer %@ is the latest version." = "Moody Dimmer %@ es la versión más reciente.";
 "Moody Dimmer %@ is available" = "Moody Dimmer %@ está disponible";

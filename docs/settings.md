@@ -168,7 +168,8 @@ English. You can also pick *English*, *Русский* or *Español*. The menu s
 
 ## Launch at Login
 
-Starts Moody Dimmer when you log in.
+Starts Moody Dimmer when you log in. If macOS asks for approval first, the app says so and opens *System Settings →
+General → Login Items*, where you turn it on.
 
 ## Check for Updates…
 

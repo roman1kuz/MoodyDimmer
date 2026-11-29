@@ -762,6 +762,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let service = SMAppService.mainApp
         do {
             if service.status == .enabled { try service.unregister() } else { try service.register() }
+            // macOS may hold the login item until the user approves it in System Settings: the row stays unchecked
+            // then, and registering again changes nothing. Say so, with a way there.
+            if service.status == .requiresApproval { askForLoginApproval() }
         } catch {
             // The row keeps the menu open: close it before the alert takes over.
             menu.cancelTracking()
@@ -772,6 +775,19 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 alert.informativeText = error.localizedDescription
                 alert.runModal()
             }
+        }
+    }
+
+    private func askForLoginApproval() {
+        menu.cancelTracking()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            NSApp.activate()
+            let alert = NSAlert()
+            alert.messageText = L("Approve Moody Dimmer in Login Items")
+            alert.informativeText = L("macOS needs your approval before Moody Dimmer can open at login. Turn it on in System Settings → General → Login Items.")
+            alert.addButton(withTitle: L("Open Login Items"))
+            alert.addButton(withTitle: L("Later")).keyEquivalent = "\u{1b}"
+            if alert.runModal() == .alertFirstButtonReturn { SMAppService.openSystemSettingsLoginItems() }
         }
     }
 }
