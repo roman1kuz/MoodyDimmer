@@ -23,6 +23,7 @@ final class DragWatcher {
     private var layout: (source: pid_t?, windows: [(pid: pid_t, rect: CGRect)])?
     private var screen: CGRect?
     private let ownPID = ProcessInfo.processInfo.processIdentifier
+    private var spaceToken: NSObjectProtocol?
 
     var isRunning: Bool { !monitors.isEmpty }
 
@@ -34,10 +35,20 @@ final class DragWatcher {
         add(.leftMouseDown) { [weak self] e in self?.mouseDown(e) }
         add(.leftMouseDragged) { [weak self] e in self?.mouseDragged(e) }
         add(.leftMouseUp) { [weak self] _ in self?.mouseUp() }
+        // A Space change during a drag (a swipe, or holding the item at the screen edge) brings other windows:
+        // read them again, keeping the app the drag started from.
+        spaceToken = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            guard let self, let layout = self.layout else { return }
+            self.layout = (layout.source, Self.windows(excluding: self.ownPID))
+        }
     }
 
     func stop() {
         monitors.forEach(NSEvent.removeMonitor)
+        if let spaceToken { NSWorkspace.shared.notificationCenter.removeObserver(spaceToken) }
+        spaceToken = nil
         monitors = []
         mouseUp()
     }
