@@ -30,7 +30,7 @@
 ## Tracking focus
 
 - Everything is event-driven: `NSWorkspace` notifications, an `AXObserver` on the active app, and WindowServer's
-  window notifications. No polling timers. Details and measurements: [performance.md](performance.md).
+  window notifications. No polling timers. What it costs: [performance.md](performance.md).
 - A window being closed is noticed through Accessibility right away, so the effect moves on during the window's
   close animation rather than after it.
 - When the active app has no windows, the top window on screen stays bright; when a just-launched app shows its first
@@ -44,12 +44,12 @@
   private SkyLight functions loaded with `dlsym`, with an `AXFullScreen` fallback. Borderless windows covering the
   whole display (games) are detected by their size.
 - Mission Control, App Exposé and Show Desktop: detected from the WindowManager window shown over the screen in these
-  modes (see [performance.md](performance.md)).
+  modes (see [macOS internals](#macos-internals-it-relies-on)).
 - Dragging: when a drag leaves the source app's windows (*Hide While Dragging*).
 - Screenshots (*Hide in Screenshots*): the overlay windows have `sharingType = .none`, so WindowServer leaves them out
   of captured images while they stay on screen. While the screenshot interface is up (⌘⇧4, ⌘⇧5), the `screencapture`
   process shows a `touchshield` window (layer 1498) over the screen, and the effect steps aside while it's there (see
-  [performance.md](performance.md)). A display that a program streams to another device gets its picture through
+  [macOS internals](#macos-internals-it-relies-on)). A display that a program streams to another device gets its picture through
   capture too, so its overlay stays capturable: such a display has no graphics output of its own, which is how it's
   told apart (`Displays.swift`: a display is hardware when it's built in or an IOKit framebuffer's display has its
   vendor number).
@@ -67,6 +67,31 @@ with `dlsym` (the way HapticKey does): unlike `NSHapticFeedbackManager`, they ca
 the system haptic feedback is off. The actuator is opened on the first tap and closed after 3 seconds without
 taps. If the functions are ever missing, the app falls back to `NSHapticFeedbackManager`. Whether input comes from
 a trackpad is read from the event itself (its touch subtype; for scrolling, its gesture phase).
+
+## macOS internals it relies on
+
+macOS has no public API for several things the app needs, so it uses private functions and observed behavior. Each
+is loaded with `dlsym` or checked defensively: if a future macOS changes it, the app keeps working with a fallback.
+
+- **WindowServer's window events** (SkyLight `SLSRegisterNotifyProc`): `1325` when a window becomes visible and
+  `1326` when it's destroyed, with the window number; `1327` / `1328` when a process opens or closes its WindowServer
+  connection. The numbers were found by registering for every event type and watching what each action posts;
+  WindowServer is silent at idle. They notice windows of apps that aren't observed through Accessibility (the top
+  window when no app is active, other displays), Mission Control and the screenshot interface. Without them the app
+  checks the on-screen window numbers 5 times a second instead.
+- **Mission Control, App Exposé and Show Desktop**: macOS 27 posts nothing for them (the Dock's Exposé notifications
+  no longer arrive, and WindowManager, which draws these modes now, rejects Accessibility notifications). What can be
+  seen is a WindowManager window over the whole screen: `ExposeShieldWindow` (layer 19) or `ShowDesktopOverlay`
+  (layer 18), matched by owner, layer and size, since other apps' window titles need Screen Recording access.
+- **The screenshot interface** (⌘⇧4, ⌘⇧5): a `touchshield` window of the `screencapture` process (layer 1498). It
+  shows without a `1325`, but `screencapture` connects to WindowServer right before (`1327`), so the window list is
+  checked then.
+- **The Space type of each display** (`CGSCopyManagedDisplaySpaces`), for full screen Spaces, with an `AXFullScreen`
+  check as the fallback.
+- **The window number of an Accessibility element** (`_AXUIElementGetWindow`).
+- **The blur radius**, set on the internal `CABackdropLayer` of `NSVisualEffectView`; the fallback sets blur strength
+  through opacity.
+- **The trackpad's actuator** (MultitouchSupport), for haptic feedback; the fallback is `NSHapticFeedbackManager`.
 
 ## Troubleshooting
 

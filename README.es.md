@@ -97,7 +97,7 @@ La compilación también crea un DMG en `build/`. Detalles: [docs/building.es.md
 - [Ajustes](docs/settings.es.md): todos los ajustes y qué hace cada uno.
 - [Cómo funciona](docs/how-it-works.es.md): la superposición, el seguimiento del foco, solución de problemas,
   limitaciones.
-- [Rendimiento y energía](docs/performance.es.md): cuánto cuesta y cómo se midió.
+- [Rendimiento y energía](docs/performance.es.md): cuánto cuesta y cómo comprobarlo.
 - [Compilación](docs/building.es.md): compilación, firma de código, el icono de la app.
 
 ## ¿Por qué Moody Dimmer?

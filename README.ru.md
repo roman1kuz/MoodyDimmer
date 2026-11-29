@@ -97,7 +97,7 @@ git clone https://github.com/roman1kuz/MoodyDimmer.git && cd MoodyDimmer
 
 - [Настройки](docs/settings.ru.md): все настройки и что они делают.
 - [Как это устроено](docs/how-it-works.ru.md): оверлей, отслеживание фокуса, диагностика, ограничения.
-- [Производительность и энергопотребление](docs/performance.ru.md): сколько это стоит и как замерено.
+- [Производительность и энергопотребление](docs/performance.ru.md): сколько это стоит и как проверить.
 - [Сборка](docs/building.ru.md): сборка, подпись, иконка приложения.
 
 ## Почему Moody Dimmer?

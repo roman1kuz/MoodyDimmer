@@ -93,7 +93,7 @@ The build also produces a DMG in `build/`. Details: [docs/building.md](docs/buil
 
 - [Settings](docs/settings.md): every setting and what it does.
 - [How it works](docs/how-it-works.md): the overlay, focus tracking, troubleshooting, limitations.
-- [Performance and energy](docs/performance.md): what it costs and how that was measured.
+- [Performance and energy](docs/performance.md): what it costs and how to check it.
 - [Building](docs/building.md): building, code signing, the app icon.
 
 ## Why Moody Dimmer?
