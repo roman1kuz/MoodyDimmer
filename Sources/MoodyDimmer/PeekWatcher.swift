@@ -119,6 +119,9 @@ final class PeekWatcher {
     private func isOnActive(_ p: CGPoint, target: FocusTarget, now: TimeInterval) -> Bool {
         guard target.activeRegion.contains(p) else { return false }
         if now - snapshotTime > snapshotInterval { takeSnapshot(at: now) }
+        // macOS's own UI or ours lies on top here (an open menu, the Dock, a notification): not a dimmed window, and
+        // not a sign of out-of-date frames either, so no refresh.
+        if let top = snapshot.first(where: { $0.frame.contains(p) }), !top.isNormal { return true }
         guard let window = windowUnder(p) else { return staleTarget() }
         if window.id == target.topID || target.brightIDs.contains(window.id) || isAboveTop(window, target: target) {
             return true

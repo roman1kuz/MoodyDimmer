@@ -297,12 +297,17 @@ final class FocusTracker {
     }
 
     /// WindowServer raises an activated app's window with a delay (sometimes hundreds of ms for
-    /// heavy apps), so recheck twice. This isn't polling: it runs only after an event.
+    /// heavy apps), so recheck twice. This isn't polling: it runs only after an event. A burst of events
+    /// moves the two rechecks after the last one instead of adding two per event.
     private func refreshSoon() {
-        for delay in [0.12, 0.4] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.scheduleUpdate() }
+        pendingRechecks.forEach { $0.cancel() }
+        pendingRechecks = [0.12, 0.4].map { delay in
+            let work = DispatchWorkItem { [weak self] in self?.scheduleUpdate() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+            return work
         }
     }
+    private var pendingRechecks: [DispatchWorkItem] = []
 
     /// Coalesces a burst of events (e.g. a window drag) into one refresh per runloop pass.
     func scheduleUpdate() {
