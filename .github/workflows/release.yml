@@ -32,7 +32,8 @@ jobs:
           echo "SDK $(xcrun --show-sdk-version)"
 
       - name: Check the tag matches the app version
-        if: startsWith(github.ref, 'refs/tags/')
+        # A tag push only: a manual run is a dry run even when it's started on a tag.
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         run: |
           VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
           BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Resources/Info.plist)"
@@ -85,7 +86,8 @@ jobs:
           path: build/MoodyDimmer-*.dmg
 
       - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/')
+        # A tag push only: a manual run is a dry run even when it's started on a tag.
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
