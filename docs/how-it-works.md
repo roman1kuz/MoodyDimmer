@@ -49,7 +49,10 @@
 - Screenshots (*Hide in Screenshots*): the overlay windows have `sharingType = .none`, so WindowServer leaves them out
   of captured images while they stay on screen. While the screenshot interface is up (⌘⇧4, ⌘⇧5), the `screencapture`
   process shows a `touchshield` window (layer 1498) over the screen, and the effect steps aside while it's there (see
-  [performance.md](performance.md)).
+  [performance.md](performance.md)). A display that a program streams to another device gets its picture through
+  capture too, so its overlay stays capturable: such a display has no graphics output of its own, which is how it's
+  told apart (`Displays.swift`: a display is hardware when it's built in or an IOKit framebuffer's display has its
+  vendor number).
 
 ## Effects
 

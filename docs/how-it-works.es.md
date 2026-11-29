@@ -55,7 +55,10 @@
 - Capturas (*Ocultar en capturas de pantalla*): las ventanas superpuestas tienen `sharingType = .none`, así que
   WindowServer las deja fuera de las imágenes capturadas mientras siguen en pantalla. Mientras está abierta la interfaz
   de captura (⌘⇧4, ⌘⇧5), el proceso `screencapture` muestra una ventana `touchshield` (capa 1498) sobre la pantalla, y
-  el efecto se aparta mientras está ahí (ver [performance.es.md](performance.es.md)).
+  el efecto se aparta mientras está ahí (ver [performance.es.md](performance.es.md)). Una pantalla que un programa
+  transmite a otro dispositivo también obtiene la imagen mediante captura, así que su superposición sigue siendo
+  capturable: esa pantalla no tiene salida gráfica propia, y así se distingue (`Displays.swift`: una pantalla es de
+  hardware si es integrada o si un framebuffer de IOKit tiene una pantalla de su mismo fabricante).
 
 ## Efectos
 

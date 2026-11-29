@@ -90,6 +90,9 @@ Control, App Exposé y Mostrar escritorio.
     puede saber cuándo otra app empieza a seleccionar. Para ver el resultado mientras seleccionas, activa la
     congelación de pantalla en los ajustes de la app.
   - La grabación y la pantalla compartida usan la misma captura, así que los demás ven tu pantalla sin el efecto.
+  - Las pantallas que un programa transmite a otro dispositivo (una pantalla virtual enviada a un iPad, un adaptador
+    DisplayLink, AirPlay, Sidecar) conservan el efecto: esos programas obtienen la imagen capturándola, así que si no,
+    no mostrarían el efecto. Las capturas de esas pantallas lo incluyen.
   - Las apps capturan la pantalla con macOS, que deja fuera el efecto; una app que la capture de otra forma lo
     mostraría. Comprobado con la herramienta de capturas de macOS, Shottr y Vorsaint.
 

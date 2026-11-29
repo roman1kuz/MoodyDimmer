@@ -17,9 +17,15 @@ private final class ScreenOverlay {
     /// or resized meanwhile): applied when the animation ends instead of the one it started with.
     var latest: FocusTarget?
 
-    init(screen: NSScreen, coverMenuBar: Bool, hiddenFromCapture: Bool) {
+    /// A display a program streams to another device through screen capture (see Displays): its overlay is never
+    /// left out of capture, or the device would show no effect.
+    let streamed: Bool
+
+    init(screen: NSScreen, coverMenuBar: Bool, hideInScreenshots: Bool, streamed: Bool) {
         screenFrame = screen.frame
-        window = OverlayWindow(screen: screen, coverMenuBar: coverMenuBar, hiddenFromCapture: hiddenFromCapture)
+        self.streamed = streamed
+        window = OverlayWindow(screen: screen, coverMenuBar: coverMenuBar,
+                               hiddenFromCapture: hideInScreenshots && !streamed)
     }
 }
 
@@ -50,7 +56,12 @@ final class OverlayController {
         // close(), not orderOut: otherwise old windows stay in NSApp.windows and are never released.
         screens.forEach { $0.window.close() }
         let cover = settings.dimMenuBar, hidden = settings.hideInScreenshots
-        screens = NSScreen.screens.map { ScreenOverlay(screen: $0, coverMenuBar: cover, hiddenFromCapture: hidden) }
+        let vendors = Displays.hardwareVendors()
+        screens = NSScreen.screens.map { screen in
+            let streamed = !Displays.isHardware(screen, vendors: vendors)
+            if streamed { log.debug("\(screen.localizedName, privacy: .public) is streamed: its overlay stays capturable") }
+            return ScreenOverlay(screen: screen, coverMenuBar: cover, hideInScreenshots: hidden, streamed: streamed)
+        }
         for s in screens { s.window.effectView.apply(effects, duration: 0) }
         apply(duration: 0)
     }
@@ -89,7 +100,7 @@ final class OverlayController {
 
     /// Hide in Screenshots changed.
     func updateCaptureVisibility() {
-        for s in screens { s.window.setHiddenFromCapture(settings.hideInScreenshots) }
+        for s in screens { s.window.setHiddenFromCapture(settings.hideInScreenshots && !s.streamed) }
     }
 
     func setDragScreen(_ screen: CGRect?) {

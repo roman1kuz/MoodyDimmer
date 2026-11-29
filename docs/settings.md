@@ -87,6 +87,9 @@ Control, App Exposé and Show Desktop.
     can't tell when another app starts selecting. To see the result while selecting, turn on screen freezing in the
     app's settings.
   - Screen recording and screen sharing go through the same capture, so others see your screen without the effect.
+  - Displays that a program streams to another device (a virtual display sent to an iPad, a DisplayLink adapter,
+    AirPlay, Sidecar) keep the effect: such programs get the picture by capturing it, so they'd show no effect
+    otherwise. Screenshots of those displays include it.
   - Apps capture the screen through macOS, which leaves the effect out; an app that captures it some other way would
     show it. Checked with the macOS screenshot tool, Shottr and Vorsaint.
 
