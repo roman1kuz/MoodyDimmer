@@ -18,8 +18,9 @@ final class DragWatcher {
     private var lastCheck: TimeInterval = 0
     /// Once the drag has started: the app it started from and the windows on screen, front to back (Cocoa
     /// coordinates). The item is inside the source when the top window under it is one of that app's: a window of
-    /// another app lying over a source window counts as outside.
-    private var layout: (source: pid_t, windows: [(pid: pid_t, rect: CGRect)])?
+    /// another app lying over a source window counts as outside. The source is nil for a drag from the desktop (no
+    /// window under the press): everywhere is outside then.
+    private var layout: (source: pid_t?, windows: [(pid: pid_t, rect: CGRect)])?
     private var screen: CGRect?
     private let ownPID = ProcessInfo.processInfo.processIdentifier
 
@@ -59,12 +60,12 @@ final class DragWatcher {
             guard dragPasteboard.changeCount != countAtMouseDown else { return }
             let windows = Self.windows(excluding: ownPID)
             // The list goes front to back: the first window under the point is the drag source.
-            guard let source = windows.first(where: { $0.rect.contains(downPoint) })?.pid else { return }
-            layout = (source, windows)
+            layout = (windows.first(where: { $0.rect.contains(downPoint) })?.pid, windows)
         }
         guard let layout else { return }
         let top = layout.windows.first { $0.rect.contains(p) }
-        guard top?.pid != layout.source else { setScreen(nil); return }
+        let inside = layout.source != nil && top?.pid == layout.source
+        guard !inside else { setScreen(nil); return }
         // Off every display for a moment (a corner between displays): keep the one it was on.
         setScreen(NSScreen.screens.first { NSMouseInRect(p, $0.frame, false) }?.frame ?? screen)
     }

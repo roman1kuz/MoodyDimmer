@@ -183,7 +183,10 @@ final class FocusTracker {
                 self?.frontAppChanged(app?.processIdentifier)
             },
             // After an app quits, macOS activates the next one with a delay, or none at all.
-            nc.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            nc.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+                if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
+                    self?.appsWithWindow.remove(app.processIdentifier)
+                }
                 self?.scheduleUpdate()
                 self?.refreshSoon()
             },
@@ -324,6 +327,7 @@ final class FocusTracker {
         var target: FocusTarget?
         if let front, !front.isTerminated, !front.isHidden {
             target = buildTargets(pid: front.processIdentifier)
+            if target != nil { appsWithWindow.insert(front.processIdentifier) }
         }
         // The app was just launched and hasn't shown a window yet (heavy apps take seconds to open).
         // That isn't "no active window": keep the effect as is, without flicker. The window arrives via AX
@@ -364,9 +368,13 @@ final class FocusTracker {
     /// How long to wait for the first window of a just-launched app.
     private let launchGrace: TimeInterval = 8
     private var launchCheckPID: pid_t?
+    /// Apps that have already shown a window: they aren't waited for any more, even within the grace period. When
+    /// such an app closes or minimizes its window right after launch (a welcome or splash window), the effect moves
+    /// on at once; otherwise the overlay, left without the window it was below, would dim the whole screen.
+    private var appsWithWindow: Set<pid_t> = []
 
     private func isLaunching(_ app: NSRunningApplication) -> Bool {
-        guard let launched = app.launchDate else { return false }
+        guard !appsWithWindow.contains(app.processIdentifier), let launched = app.launchDate else { return false }
         let remaining = launchGrace - Date().timeIntervalSince(launched)
         guard remaining > 0 else { return false }
         // One check at the end of the grace period, for an app that never opens a window.
@@ -552,7 +560,12 @@ final class FocusTracker {
     private func isOnDesktopItem(_ cocoa: CGPoint) -> Bool {
         guard observedIsFinder, let app = appElement else { return false }
         let p = CGPoint(x: cocoa.x, y: (NSScreen.screens.first?.frame.height ?? 0) - cocoa.y)  // AX: top-left origin
+        // A hung Finder mustn't stall the click: every element gets a short timeout (children don't inherit the
+        // app element's), and the whole walk gives up after a moment.
+        let deadline = ProcessInfo.processInfo.systemUptime + 0.3
         func attribute(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
+            guard ProcessInfo.processInfo.systemUptime < deadline else { return nil }
+            AXUIElementSetMessagingTimeout(e, 0.1)
             var value: CFTypeRef?
             return AXUIElementCopyAttributeValue(e, name as CFString, &value) == .success ? value : nil
         }
