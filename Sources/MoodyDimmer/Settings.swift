@@ -18,7 +18,8 @@ enum SettingsChange {
     case activeScreenOnly
     case tiling
     case pointerHighlight
-    case quickToggle
+    case shortcut
+    case shakeToToggle
     case haptics
     case strength     // sliders: applied instantly
     case animation
@@ -156,14 +157,14 @@ final class Settings {
             d.set(newValue.map { Int($0.keyCode) } ?? -1, forKey: Key.shortcutKeyCode)
             d.set(Int(newValue?.modifiers ?? 0), forKey: Key.shortcutModifiers)
             d.set(newValue?.display ?? "", forKey: Key.shortcutDisplay)
-            onChange?(.quickToggle)
+            onChange?(.shortcut)
         }
     }
 
     /// Shake the pointer left and right to turn the effect on and off.
     var shakeToToggle: Bool {
         get { d.bool(forKey: Key.shakeToToggle) }
-        set { d.set(newValue, forKey: Key.shakeToToggle); onChange?(.quickToggle) }
+        set { d.set(newValue, forKey: Key.shakeToToggle); onChange?(.shakeToToggle) }
     }
 
     /// Light trackpad taps while dragging the sliders and when shaking the pointer toggles the effect.

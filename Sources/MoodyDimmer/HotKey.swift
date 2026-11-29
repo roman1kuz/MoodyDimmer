@@ -122,6 +122,17 @@ final class HotKey {
         }
     }
 
+    /// Whether the shortcut can be registered: it's registered on its own and taken back at once, without touching
+    /// the current one. Used to check a new shortcut while recording, when no shortcut is registered.
+    func canRegister(_ shortcut: Shortcut) -> Bool {
+        var probe: EventHotKeyRef?
+        let id = EventHotKeyID(signature: OSType(0x5044_494D), id: 2)
+        let status = RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, id, GetApplicationEventTarget(), 0, &probe)
+        if let probe { UnregisterEventHotKey(probe) }
+        if status != noErr { log.error("hotkey \(shortcut.display, privacy: .public) can't be registered: \(status)") }
+        return status == noErr
+    }
+
     func unregister() {
         if let ref { UnregisterEventHotKey(ref) }
         ref = nil

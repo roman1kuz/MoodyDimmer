@@ -60,23 +60,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.shake.reset()
             self?.peek.buttonPressed()
         }
-        // A new shortcut is tried before it's saved: one macOS uses, or one that can't be registered, is refused
-        // and the current one keeps working.
+        // Recording a shortcut. While the recorder is open no shortcut is registered: a registered hotkey is caught
+        // before the panel sees the keys, so pressing it would toggle the effect instead of recording it. The saved
+        // shortcut (the new one, or the old one when the recording was cancelled or refused) is registered again
+        // when the panel closes, whatever the outcome.
+        recorder.onOpen = { [weak self] in self?.hotKey.unregister() }
+        recorder.onClose = { [weak self] in self?.registerShortcut() }
+        // A new shortcut is checked before it's saved: one macOS uses, or one that can't be registered, is refused
+        // and the current one stays saved.
         recorder.onRecord = { [weak self] shortcut in
             guard let self else { return nil }
             if let shortcut {
                 if HotKey.isTakenBySystem(shortcut) { return L("used by macOS, try another one") }
-                if !self.hotKey.register(shortcut) { return L("can't be used, try another one") }
+                if !self.hotKey.canRegister(shortcut) { return L("can't be used, try another one") }
             }
             self.settings.shortcut = shortcut
             return nil
         }
         menu.onChangeShortcut = { [weak self] in self?.recorder.show() }
-        // While recording, the current shortcut is unregistered (it would be caught before the panel sees it) and
-        // registered again when the panel closes, whatever the outcome.
-        recorder.onOpen = { [weak self] in self?.hotKey.unregister() }
-        recorder.onClose = { [weak self] in self?.updateQuickToggle() }
-        updateQuickToggle()
+        registerShortcut()
+        updateShakeToToggle()
 
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -95,17 +98,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Highlight Window Under Pointer only matters while the effect is on.
     private var peekActive: Bool { settings.highlightUnderPointer && settings.enabled }
 
-    private func updateQuickToggle() {
-        // While a new shortcut is being recorded the current one stays unregistered (another setting changing
-        // meanwhile mustn't bring it back): the recorder registers it again when it closes.
-        guard !recorder.isOpen else {
-            if !settings.shakeToToggle { shake.reset() }
-            updatePointerMonitor()
-            return
-        }
-        // The saved shortcut may have been taken since (macOS's own shortcuts were changed): the menu says so.
+    /// Registers the saved shortcut, and tells the menu if it doesn't work (macOS's own shortcuts may have taken it
+    /// since it was recorded). The one place the shortcut is registered. While a new shortcut is being recorded
+    /// nothing is registered; the recorder calls this when it closes.
+    private func registerShortcut() {
+        guard !recorder.isOpen else { return }
         let registered = hotKey.register(settings.shortcut)
         menu.shortcutUnavailable = !registered || settings.shortcut.map(HotKey.isTakenBySystem) == true
+    }
+
+    /// Shake to toggle was turned on or off: pointer moves are needed for it (see updatePointerMonitor).
+    private func updateShakeToToggle() {
         if !settings.shakeToToggle { shake.reset() }
         updatePointerMonitor()
     }
@@ -156,8 +159,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             tracker.keepTiledBright = settings.keepTiledBright
         case .pointerHighlight:
             updatePointerMonitor()
-        case .quickToggle:
-            updateQuickToggle()
+        case .shortcut:
+            registerShortcut()
+        case .shakeToToggle:
+            updateShakeToToggle()
         case .strength:
             overlays.applyEffects(animated: false)
         case .language:
