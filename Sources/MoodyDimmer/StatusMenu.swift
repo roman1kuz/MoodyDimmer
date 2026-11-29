@@ -531,13 +531,21 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
         buildMenu()
-        // Light/Dark can change at any time (including the Auto schedule); "Match System" follows it.
-        appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
+        // The menu bar's appearance changes with Light/Dark (including the Auto schedule) and, in macOS 26+, with
+        // the wallpaper behind the translucent menu bar; "Match System" follows it like the system's own icons.
+        appearanceObservation = statusItem.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.sync() }
+        }
+        systemAppearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
             DispatchQueue.main.async { self?.sync() }
         }
     }
 
     private var appearanceObservation: NSKeyValueObservation?
+    private var systemAppearanceObservation: NSKeyValueObservation?
+
+    /// The menu bar's own appearance (the status item button's), which the system's menu bar icons follow.
+    private var menuBarAppearance: NSAppearance { statusItem.button?.effectiveAppearance ?? NSApp.effectiveAppearance }
 
     /// Creates every item with titles in the current language.
     func buildMenu() {
@@ -683,7 +691,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     func sync() {
         headerRow.toggle.setOn(settings.enabled)
         let style = settings.menuBarIcon, theme = settings.menuBarIconTheme
-        let color = theme.resolved(for: NSApp.effectiveAppearance)
+        let color = theme.resolved(for: menuBarAppearance)
         if shownIcon?.style != style || shownIcon?.theme != color {
             statusItem.button?.image = MenuBarIcon.make(style, theme: color)
             shownIcon = (style, color)

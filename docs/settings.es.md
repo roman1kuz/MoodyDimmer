@@ -168,8 +168,9 @@ permisos adicionales.
 
 - **Estilo**: *Cascada* (una ventana iluminada delante de otra oscurecida) o *Ventana* (una sola ventana).
 - **Tema**:
-  - *Como el sistema*: negro en modo claro, blanco en modo oscuro. Sigue el aspecto del sistema, incluido el modo
-    automático según la hora del día.
+  - *Como el sistema*: negro o blanco como los iconos del propio sistema en la barra de menús. Sigue a la barra:
+    el modo claro u oscuro (incluido el automático según la hora del día) y, con la barra translúcida, el fondo de
+    pantalla detrás de ella.
   - *Claro*: siempre negro, para una barra de menús clara.
   - *Oscuro*: siempre blanco, para una barra de menús oscura.
 

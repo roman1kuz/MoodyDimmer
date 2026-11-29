@@ -158,8 +158,8 @@ Two ways to turn the effect on or off without opening the menu. Both work in any
 
 - **Style**: *Cascade* (a bright window in front of a dimmed one) or *Window* (a single window).
 - **Theme**:
-  - *Match System*: black in Light mode, white in Dark mode. Follows the system appearance, including Auto by time
-    of day.
+  - *Match System*: black or white like the system's own menu bar icons. It follows the menu bar: Light or Dark
+    mode (including Auto by time of day) and, with a translucent menu bar, the wallpaper behind it.
   - *Light*: always black, for a light menu bar.
   - *Dark*: always white, for a dark menu bar.
 

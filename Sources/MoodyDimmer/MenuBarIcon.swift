@@ -16,9 +16,10 @@ enum MenuBarIconStyle: Int, CaseIterable {
 }
 
 /// Menu bar icon color, named after the system appearance it suits.
-/// `light` is a black icon, `dark` a white one; `auto` picks one from the current system appearance
-/// (Light, Dark, or Auto by time of day). A template image isn't used for `auto`: macOS 26+ tints
-/// templates for the wallpaper behind the menu bar, which made the icon washed out or the wrong color.
+/// `light` is a black icon, `dark` a white one; `auto` picks one from the menu bar's appearance, like the system's
+/// own icons: it follows Light, Dark (or Auto by time of day) and, in macOS 26+, the wallpaper behind the
+/// translucent menu bar. A template image isn't used for `auto`: the tint macOS applies to templates there made
+/// the icon washed out.
 enum MenuBarIconTheme: Int, CaseIterable {
     case auto = 0
     case light = 1
@@ -35,7 +36,11 @@ enum MenuBarIconTheme: Int, CaseIterable {
     /// `light` or `dark` for the given appearance; pinned themes stay as they are.
     func resolved(for appearance: NSAppearance) -> MenuBarIconTheme {
         guard self == .auto else { return self }
-        return appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
+        let dark: [NSAppearance.Name] = [.darkAqua, .vibrantDark, .accessibilityHighContrastDarkAqua,
+                                         .accessibilityHighContrastVibrantDark]
+        let match = appearance.bestMatch(from: [.aqua, .vibrantLight, .accessibilityHighContrastAqua,
+                                                .accessibilityHighContrastVibrantLight] + dark)
+        return match.map(dark.contains) == true ? .dark : .light
     }
 }
 
