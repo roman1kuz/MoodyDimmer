@@ -461,6 +461,8 @@ final class FocusTracker {
     fileprivate func observeWindow(_ element: AXUIElement) {
         guard let obs = observer else { return }
         let refcon = Unmanaged.passUnretained(self).toOpaque()
+        // Children don't inherit the app element's timeout: a hung app mustn't block us here either.
+        AXUIElementSetMessagingTimeout(element, 0.5)
         for n in windowNotifications {
             AXObserverAddNotification(obs, element, n as CFString, refcon)
         }
@@ -507,6 +509,7 @@ final class FocusTracker {
         for attr in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
             var win: CFTypeRef?
             guard AXUIElementCopyAttributeValue(app, attr as CFString, &win) == .success, let win else { continue }
+            AXUIElementSetMessagingTimeout(win as! AXUIElement, 0.5)
             var value: CFTypeRef?
             if AXUIElementCopyAttributeValue(win as! AXUIElement, "AXFullScreen" as CFString, &value) == .success,
                (value as? Bool) == true {

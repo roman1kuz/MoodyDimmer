@@ -96,6 +96,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var peekActive: Bool { settings.highlightUnderPointer && settings.enabled }
 
     private func updateQuickToggle() {
+        // While a new shortcut is being recorded the current one stays unregistered (another setting changing
+        // meanwhile mustn't bring it back): the recorder registers it again when it closes.
+        guard !recorder.isOpen else {
+            if !settings.shakeToToggle { shake.reset() }
+            updatePointerMonitor()
+            return
+        }
         // The saved shortcut may have been taken since (macOS's own shortcuts were changed): the menu says so.
         let registered = hotKey.register(settings.shortcut)
         menu.shortcutUnavailable = !registered || settings.shortcut.map(HotKey.isTakenBySystem) == true

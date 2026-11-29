@@ -12,6 +12,9 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
     var onOpen: (() -> Void)?
     var onClose: (() -> Void)?
 
+    /// The panel is on screen: the current shortcut stays unregistered until it closes.
+    var isOpen: Bool { panel != nil }
+
     private var panel: NSPanel?
     private var monitor: Any?
     private var hint: NSTextField!

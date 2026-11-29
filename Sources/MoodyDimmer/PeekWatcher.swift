@@ -260,15 +260,30 @@ final class PeekWatcher {
     /// The window level of open menus (101).
     private static let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
 
-    private var systemProcesses: [pid_t: Bool] = [:]
+    /// Answers of `isSystemProcess`, with the process's start time: macOS reuses the numbers of processes that
+    /// ended, and a new process under an old number must be looked up again.
+    private var systemProcesses: [pid_t: (started: timeval, system: Bool)] = [:]
 
     /// A process of macOS itself: an Apple app or a process without an app bundle (WindowServer).
     private func isSystemProcess(_ pid: pid_t) -> Bool {
-        if let known = systemProcesses[pid] { return known }
+        let started = Self.startTime(of: pid)
+        if let known = systemProcesses[pid], let started,
+           known.started.tv_sec == started.tv_sec, known.started.tv_usec == started.tv_usec {
+            return known.system
+        }
         let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
         let system = bundle.map { $0.hasPrefix("com.apple.") } ?? true
-        systemProcesses[pid] = system
+        if let started { systemProcesses[pid] = (started, system) }
         return system
+    }
+
+    /// When the process started (the kernel's record, for any process), nil when it's gone.
+    private static func startTime(of pid: pid_t) -> timeval? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&mib, u_int(mib.count), &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        return info.kp_proc.p_un.__p_starttime
     }
 
     /// Global Quartz (origin top left of the main screen) → global Cocoa (origin bottom left).
