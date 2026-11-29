@@ -174,6 +174,8 @@ final class SystemModeWatcher {
         guard ids != lastIDs else { return }
         lastIDs = ids
         let info = CGWindowListCreateDescriptionFromArray(array) as? [[String: Any]] ?? []
-        set(info.contains(where: isShield))
+        // The same shield set the window events use, so an unrelated event can't end the mode early.
+        shields = Set(info.filter(isShield).compactMap { $0[kCGWindowNumber as String] as? CGWindowID })
+        set(!shields.isEmpty)
     }
 }
