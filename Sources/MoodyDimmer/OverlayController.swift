@@ -120,20 +120,24 @@ final class OverlayController {
             }
             if !w.wantVisible || s.topID == nil {
                 // Appearing: the whole overlay fades in.
+                log.debug("overlay: appear below \(t.orderBelowID)")
                 place(s, target: t)
                 fade(w, to: 1, duration: d)
             } else if d > 0, s.topID != t.topID || hasOtherWindowsAbove(t) || s.peekID != t.peekID {
                 // Another window, or the same one with other windows above the overlay that we didn't know were
                 // bright (e.g. a just-launched app's window): they dim smoothly instead of at once. The window under
                 // the pointer brightens and dims the same way.
+                log.debug("overlay: switch \(s.topID ?? 0) → \(t.topID) covered \(t.coveredByOverlay) above \(self.hasOtherWindowsAbove(t)) transitioning \(s.transitioning)")
                 switchWindows(s, to: t, duration: d)
             } else if s.transitioning, s.topID == t.topID {
                 // A recheck while the change to this window is still animating: it ends in the same place, with
                 // the newest holes (a window of the app may have moved or resized meanwhile).
+                log.debug("overlay: newer target during the change to \(t.topID)")
                 s.latest = t
                 continue
             } else {
                 // Same top window (holes changed) or instant mode.
+                log.debug("overlay: place below \(t.orderBelowID)")
                 place(s, target: t)
                 if w.alphaValue < 1 { fade(w, to: 1, duration: d) }
             }
@@ -144,14 +148,15 @@ final class OverlayController {
         }
     }
 
-    /// Puts the overlay right below the top window with the final mask, at once.
+    /// Puts the overlay right below the top window with the final mask, at once. The reorder comes first: while the
+    /// overlay is still above the window (it was uncovering it), the final mask would dim the window for a moment.
     private func place(_ s: ScreenOverlay, target t: FocusTarget) {
         let w = s.window
         s.transitioning = false
         s.latest = nil
-        w.effectView.setMask(maskPath(holes: t.holes, frame: w.frame))
         w.wantVisible = true
         orderBelow(w, t.orderBelowID)
+        w.effectView.setMask(maskPath(holes: t.holes, frame: w.frame))
         w.effectView.windowDidOrderIn()
     }
 
