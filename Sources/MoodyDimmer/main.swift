@@ -66,15 +66,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return nil }
             if let shortcut {
                 if HotKey.isTakenBySystem(shortcut) { return L("used by macOS, try another one") }
-                if !self.hotKey.register(shortcut) {
-                    self.hotKey.register(self.settings.shortcut)
-                    return L("can't be used, try another one")
-                }
+                if !self.hotKey.register(shortcut) { return L("can't be used, try another one") }
             }
             self.settings.shortcut = shortcut
             return nil
         }
         menu.onChangeShortcut = { [weak self] in self?.recorder.show() }
+        // While recording, the current shortcut is unregistered (it would be caught before the panel sees it) and
+        // registered again when the panel closes, whatever the outcome.
+        recorder.onOpen = { [weak self] in self?.hotKey.unregister() }
+        recorder.onClose = { [weak self] in self?.updateQuickToggle() }
         updateQuickToggle()
 
         NotificationCenter.default.addObserver(

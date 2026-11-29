@@ -7,6 +7,10 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
     /// Called with the new shortcut, or nil when it was removed. Not called on cancel. Returns why the shortcut can't
     /// be used (the panel shows it and waits for another one), or nil when it was taken.
     var onRecord: ((Shortcut?) -> String?)?
+    /// The panel opened / closed (saved, cancelled or removed). The current shortcut is unregistered meanwhile:
+    /// a registered hotkey never reaches the panel, so pressing it again would toggle the effect instead.
+    var onOpen: (() -> Void)?
+    var onClose: (() -> Void)?
 
     private var panel: NSPanel?
     private var monitor: Any?
@@ -14,7 +18,7 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
 
     func show() {
         if let panel { panel.makeKeyAndOrderFront(nil); return }
-        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 320, height: 120),
+        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 130),
                         styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
                         backing: .buffered, defer: false)
         p.becomesKeyOnlyIfNeeded = false
@@ -30,7 +34,12 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
         hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         hint.textColor = .secondaryLabelColor
         hint.alignment = .center
-        let stack = NSStackView(views: [title, hint])
+        // Another app's hotkey catches the keys before this panel sees them: nothing happens then.
+        let taken = NSTextField(labelWithString: L("Nothing happens? Another app uses those keys."))
+        taken.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        taken.textColor = .tertiaryLabelColor
+        taken.alignment = .center
+        let stack = NSStackView(views: [title, hint, taken])
         stack.orientation = .vertical
         stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -45,6 +54,7 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
             return nil
         }
         panel = p
+        onOpen?()
         p.center()
         p.makeKeyAndOrderFront(nil)
     }
@@ -65,7 +75,7 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
                     close()
                 }
             } else {
-                hint.stringValue = L("Use at least one of ⌘, ⌥ or ⌃")
+                hint.stringValue = L("Use two of ⌘, ⌥ and ⌃ (one with F1–F12)")
                 NSSound.beep()
             }
         }
@@ -77,5 +87,6 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         panel = nil
+        onClose?()
     }
 }

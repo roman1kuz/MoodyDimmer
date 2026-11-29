@@ -148,8 +148,9 @@ actual aparece a la derecha. El símbolo del control se mueve con el valor.
 Dos formas de activar o desactivar el efecto sin abrir el menú. Ambas funcionan en cualquier app y no necesitan
 permisos adicionales.
 
-- **Atajo de teclado**: ⌃⌥⌘D por defecto. Haz clic en el elemento y pulsa un atajo nuevo; debe incluir al menos una
-  de las teclas ⌘, ⌥ o ⌃. Esc cancela, Suprimir quita el atajo. Las letras se muestran como en la distribución
+- **Atajo de teclado**: ⌃⌥⌘D por defecto. Haz clic en el elemento y pulsa un atajo nuevo; debe incluir dos de las teclas ⌘,
+  ⌥ y ⌃ (una con F1–F12): solo con ⌘ le quitaría un comando a todas las apps (⌘W, ⌘S…), solo con ⌥ la escritura de
+  un carácter (⌥E, ⌥A…). Esc cancela, Suprimir quita el atajo. Las letras se muestran como en la distribución
   latina, sea cual sea la distribución activa. Un atajo que ya usa macOS (Spotlight, Mission Control, capturas y
   similares) no se acepta, y el actual sigue funcionando. Si el atajo guardado deja de funcionar, por ejemplo tras
   cambiar los atajos de macOS, el menú lo marca como no disponible. Los atajos de otras apps no se pueden detectar: si

@@ -37,7 +37,8 @@
 "Shake Pointer to Toggle" = "Agitar el puntero para alternar";
 "Press the new shortcut" = "Pulsa el nuevo atajo";
 "Esc to cancel, Delete to remove" = "Esc para cancelar, Suprimir para quitarlo";
-"Use at least one of ⌘, ⌥ or ⌃" = "Usa al menos una de las teclas ⌘, ⌥ o ⌃";
+"Use two of ⌘, ⌥ and ⌃ (one with F1–F12)" = "Usa dos de las teclas ⌘, ⌥ y ⌃ (una con F1–F12)";
+"Nothing happens? Another app uses those keys." = "¿No pasa nada? Otra app usa esas teclas.";
 "used by macOS, try another one" = "lo usa macOS, prueba otro";
 "can't be used, try another one" = "no se puede usar, prueba otro";
 "unavailable" = "no disponible";

@@ -11,10 +11,13 @@ struct Shortcut: Equatable {
     static let `default` = Shortcut(keyCode: UInt32(kVK_ANSI_D),
                                     modifiers: UInt32(controlKey | optionKey | cmdKey), display: "⌃⌥⌘D")
 
-    /// Builds a shortcut from a key press; nil when it has no ⌘, ⌃ or ⌥ (a bare key would fire while typing).
+    /// Builds a shortcut from a key press; nil when it has too few of ⌘, ⌥ and ⌃. The shortcut is global and wins
+    /// over every app, so a letter, digit, symbol, Space or arrow needs two of them: with ⌘ alone it would take an
+    /// app command (⌘W, ⌘S…) away from every app, with ⌥ alone a typed character (⌥E, ⌥A…). An F-key needs one.
     init?(event: NSEvent) {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        guard !flags.intersection([.command, .control, .option]).isEmpty else { return nil }
+        let modifiers = [NSEvent.ModifierFlags.command, .control, .option].filter { flags.contains($0) }.count
+        guard modifiers >= (Shortcut.isFunctionKey(event.keyCode) ? 1 : 2) else { return nil }
         var carbon: UInt32 = 0, symbols = ""
         if flags.contains(.control) { carbon |= UInt32(controlKey); symbols += "⌃" }
         if flags.contains(.option) { carbon |= UInt32(optionKey); symbols += "⌥" }
@@ -42,11 +45,16 @@ struct Shortcut: Equatable {
         case kVK_DownArrow: return "↓"
         default: break
         }
-        let fKeys: [Int: String] = [kVK_F1: "F1", kVK_F2: "F2", kVK_F3: "F3", kVK_F4: "F4", kVK_F5: "F5", kVK_F6: "F6",
-                                    kVK_F7: "F7", kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10", kVK_F11: "F11", kVK_F12: "F12"]
-        if let f = fKeys[Int(event.keyCode)] { return f }
+        if let f = functionKeyNames[Int(event.keyCode)] { return f }
         return latinName(keyCode: event.keyCode) ?? (event.charactersIgnoringModifiers ?? "").uppercased()
     }
+
+    private static func isFunctionKey(_ keyCode: UInt16) -> Bool { functionKeyNames[Int(keyCode)] != nil }
+
+    private static let functionKeyNames: [Int: String] = [
+        kVK_F1: "F1", kVK_F2: "F2", kVK_F3: "F3", kVK_F4: "F4", kVK_F5: "F5", kVK_F6: "F6",
+        kVK_F7: "F7", kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10", kVK_F11: "F11", kVK_F12: "F12",
+    ]
 
     /// The key's label in an ASCII-capable layout, so ⌃⌥⌘D shows as "D" even with a Cyrillic layout active.
     private static func latinName(keyCode: UInt16) -> String? {

@@ -139,8 +139,9 @@ the right. The symbol inside the slider moves with the value.
 
 Two ways to turn the effect on or off without opening the menu. Both work in any app and need no extra permission.
 
-- **Keyboard Shortcut**: ⌃⌥⌘D by default. Click the item and press a new shortcut; it needs at least one of ⌘, ⌥ or
-  ⌃. Esc cancels, Delete removes the shortcut. Letter keys are shown as in the Latin layout, whatever layout is
+- **Keyboard Shortcut**: ⌃⌥⌘D by default. Click the item and press a new shortcut; it needs two of ⌘, ⌥ and ⌃ (one
+  with F1–F12): with ⌘ alone it would take a command away from every app (⌘W, ⌘S…), with ⌥ alone a typed character
+  (⌥E, ⌥A…). Esc cancels, Delete removes the shortcut. Letter keys are shown as in the Latin layout, whatever layout is
   active. A shortcut macOS already uses (Spotlight, Mission Control, screenshots and the like) is refused, and the
   current one keeps working. If the saved shortcut stops working, for example after you change macOS's shortcuts,
   the menu marks it as unavailable. Other apps' shortcuts can't be detected: if yours doesn't respond, another app

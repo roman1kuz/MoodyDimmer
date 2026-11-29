@@ -37,7 +37,8 @@
 "Shake Pointer to Toggle" = "Переключать встряхиванием курсора";
 "Press the new shortcut" = "Нажмите новое сочетание клавиш";
 "Esc to cancel, Delete to remove" = "Esc — отмена, Delete — убрать сочетание";
-"Use at least one of ⌘, ⌥ or ⌃" = "Нужна хотя бы одна из клавиш ⌘, ⌥ или ⌃";
+"Use two of ⌘, ⌥ and ⌃ (one with F1–F12)" = "Нужны две из клавиш ⌘, ⌥ и ⌃ (с F1–F12 — одна)";
+"Nothing happens? Another app uses those keys." = "Ничего не происходит? Эти клавиши занимает другая программа.";
 "used by macOS, try another one" = "занято macOS, выберите другое";
 "can't be used, try another one" = "недоступно, выберите другое";
 "unavailable" = "недоступно";
