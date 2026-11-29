@@ -18,8 +18,9 @@ struct FocusTarget: Equatable {
     /// Extra holes (the app's other windows minus overlaps, windows tiled with the top window), global Cocoa
     /// coordinates.
     let holes: CGPath?
-    /// Windows laid out side by side with the top window (Keep Tiled Windows Bright): bright with it.
-    let tiledIDs: [CGWindowID]
+    /// Other apps' windows that are bright with the top window: tiled with it (Keep Tiled Windows Bright), or lying
+    /// between the active app's windows (All App Windows). Highlight Window Under Pointer treats them as bright.
+    let brightIDs: [CGWindowID]
     /// Screens fully covered by the active window (full screen video, app in full screen).
     /// No effect there: nothing to dim, and in a full screen Space the overlay would end up above the window.
     let fullscreenScreens: [CGRect]
@@ -64,7 +65,7 @@ struct FocusTarget: Equatable {
 
     static func == (a: FocusTarget, b: FocusTarget) -> Bool {
         a.topID == b.topID && a.peekID == b.peekID && a.signature == b.signature && a.fullscreenScreens == b.fullscreenScreens
-            && a.activeScreen == b.activeScreen && a.tiledIDs == b.tiledIDs && a.others == b.others
+            && a.activeScreen == b.activeScreen && a.brightIDs == b.brightIDs && a.others == b.others
     }
 }
 
@@ -169,11 +170,16 @@ final class FocusTracker {
                 // A bright window was destroyed (on any display), or the one an overlay sits below: react at once
                 // instead of waiting for a delayed recheck. A close in the active app is usually caught earlier
                 // through AX, but the top windows of the other displays belong to apps that aren't observed, and
-                // one that closes by itself posts nothing else. While following the top window, any change counts.
-                if self.followingTopWindow || (self.waitingForLaunchWindow && type == WindowEvents.shown)
+                // one that closes by itself posts nothing else. With several displays a window shown anywhere
+                // counts too: a background app's window can appear on another display (maybe an empty one) without
+                // any activation. The event comes as the window starts to show, before the window list has it, so
+                // that one is checked again shortly too. While following the top window, any change counts.
+                let otherDisplays = self.dimOtherScreens && NSScreen.screens.count > 1
+                if self.followingTopWindow || ((self.waitingForLaunchWindow || otherDisplays) && type == WindowEvents.shown)
                     || (type == WindowEvents.destroyed && self.isTargetWindow(window)) {
                     self.scheduleUpdate()
                 }
+                if otherDisplays, type == WindowEvents.shown { self.refreshSoon() }
             }
         }
         let nc = NSWorkspace.shared.notificationCenter
@@ -481,6 +487,11 @@ final class FocusTracker {
             if let id { markLeaving(id) }
             scheduleUpdate()
             refreshSoon()
+        case kAXWindowDeminiaturizedNotification:
+            // Restored right after it was minimized: it isn't leaving any more, or the refresh would skip it.
+            if let id = windowIDs[element] ?? Self.windowID(of: element) { leavingWindows.remove(id) }
+            scheduleUpdate()
+            refreshSoon()
         case kAXApplicationHiddenNotification, kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification:
             // AX reports a window close or switch (Cmd+`) before WindowServer updates the window order:
             // the list is still stale right away, so recheck later too.
@@ -535,8 +546,12 @@ final class FocusTracker {
 
     private func markLeaving(_ id: CGWindowID) {
         leavingWindows.insert(id)
-        // By then it's gone from the window list (or, if it was only hidden, may come back).
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.leavingWindows.remove(id) }
+        // By then it's gone from the window list (or, if it was only hidden, it may be back): a refresh then, as a
+        // window that was skipped meanwhile counts again.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, self.leavingWindows.remove(id) != nil else { return }
+            self.scheduleUpdate()
+        }
     }
 
     /// Nothing but the desktop under the point: no window of any level (the menu bar, the Dock, menus and other
@@ -711,7 +726,7 @@ final class FocusTracker {
         // Other apps' windows below the top window, front to back. One that lies over a window of the app further
         // down (between the app's windows) is shown bright as a whole: dimmed, it would sit like a dark patch
         // on the app's bright windows.
-        var others: [(rect: CGRect, between: Bool)] = []
+        var others: [(id: CGWindowID, rect: CGRect, between: Bool)] = []
         var appWindows: [CGRect] = []
         // Highlight Window Under Pointer: the window, every window on top of it, and where the overlay is. A window
         // that's part of a layout (Keep Tiled Windows Bright) is highlighted with the whole layout: the overlay goes
@@ -788,7 +803,7 @@ final class FocusTracker {
                 for i in others.indices where others[i].rect.intersects(rect) { others[i].between = true }
                 if appWindows.count >= 32, !peekPending { break }
             } else {
-                others.append((rect, false))
+                others.append((w.id, rect, false))
             }
         }
 
@@ -819,6 +834,7 @@ final class FocusTracker {
         // (the overlay doesn't need it, but the active region does).
         var signature: [CGRect] = [topRect, .null]
         var holes: CGPath?
+        var betweenIDs: [CGWindowID] = []
         if mode == .app, !appWindows.isEmpty {
             // The app's windows are bright whole: every other window over them is between them, so bright too.
             for rect in appWindows {
@@ -829,6 +845,7 @@ final class FocusTracker {
             signature.append(.null)  // separator
             // Windows between the app's windows, minus the dimmed windows on top of them.
             for (i, other) in others.enumerated() where other.between {
+                betweenIDs.append(other.id)
                 let occ = others[..<i].filter { !$0.between && $0.rect.intersects(other.rect) }.map(\.rect)
                 signature.append(other.rect)
                 signature.append(contentsOf: occ)
@@ -870,7 +887,8 @@ final class FocusTracker {
                 bright = bright.union(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
             }
         }
-        return FocusTarget(topID: topID, orderBelowID: peekID != nil ? peekLowest ?? topID : topID, holes: holes, tiledIDs: tiled.map(\.id),
+        return FocusTarget(topID: topID, orderBelowID: peekID != nil ? peekLowest ?? topID : topID, holes: holes,
+                           brightIDs: tiled.map(\.id) + betweenIDs,
                            fullscreenScreens: fullscreen,
                            activeScreen: activeScreen,
                            orderOK: (peekID != nil ? peekOrderOK : orderOK) || fullscreen.contains(where: screens.contains),
