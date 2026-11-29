@@ -277,6 +277,11 @@ final class FocusTracker {
         guard let pid, pid != ownPID else { return }
         finderWindowClosed = false
         log.debug("activated pid \(pid)")
+        // AX is attached before the refresh, on purpose. WindowServer raises the activated app's window a little after
+        // the activation is announced; attaching takes some tens of milliseconds, by which time the window is usually
+        // above the overlay, so the overlay moves below it at once and the old window dims smoothly. A refresh right
+        // away would find the window still under the overlay and uncover it with a slower animation instead, with
+        // the old window dimming in a jump at the end (measured: 40–100 ms vs 170–220 ms to the reorder).
         if pid != observedPID || observer == nil {
             attachRetries = 0
             attach(pid: pid)
