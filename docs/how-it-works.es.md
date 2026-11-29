@@ -92,3 +92,6 @@ sin el certificado de firma, ver [building.es.md](building.es.md)).
 - En el modo *Solo la ventana activa*, los paneles flotantes y menús en niveles de ventana no estándar pueden quedar
   bajo el efecto.
 - Usarla a la vez que Monocle o HazeOver genera conflictos: ambas apps colocan su superposición bajo la misma ventana.
+- *Todas las ventanas de la app* mantiene iluminadas hasta 33 ventanas de la app activa (la superior y 32 más por
+  debajo): la parte visible de una ventana más abajo puede quedar oscurecida. El límite hace que la máscara se
+  construya rápido.

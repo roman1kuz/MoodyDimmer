@@ -84,3 +84,5 @@ signing certificate, see [building.md](building.md)).
   strength through layer opacity.
 - In *Active Window Only* mode, floating panels and menus on non-standard window levels may end up under the effect.
 - Running alongside Monocle or HazeOver conflicts: both apps place their overlays under the same window.
+- *All App Windows* keeps up to 33 windows of the active app bright (the top one and 32 more below it): further down,
+  a visible part of a window may stay dimmed. The limit keeps the mask cheap to build.

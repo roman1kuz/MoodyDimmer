@@ -214,10 +214,11 @@ final class FocusTracker {
         // a mouse click. Fires on clicks only; monitoring the mouse needs no permission.
         // The monitor sees the event before the app handles it (e.g. closes a window via the
         // close button), so delayed rechecks are needed too.
-        // A click while Finder is active after its last window closed: on the desktop now (or Finder's menu). The
-        // press comes before the release that closes a window, so it can't clear the mark the close sets.
+        // A click on the desktop after Finder's last window closed: the user is on the desktop now. The press comes
+        // before the release that closes a window, so it can't clear the mark the close sets.
         mouseDownMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] _ in
-            self?.finderWindowClosed = false
+            guard let self, self.finderWindowClosed, Self.isOnDesktop(NSEvent.mouseLocation) else { return }
+            self.finderWindowClosed = false
         }
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] _ in
             self?.scheduleUpdate()
@@ -514,6 +515,23 @@ final class FocusTracker {
         leavingWindows.insert(id)
         // By then it's gone from the window list (or, if it was only hidden, may come back).
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.leavingWindows.remove(id) }
+    }
+
+    /// Nothing but the desktop under the point: no window of any level (the menu bar, the Dock, menus and other
+    /// apps' panels are windows too), other than our overlays. Checked only on a click, while `finderWindowClosed`.
+    private static func isOnDesktop(_ cocoa: CGPoint) -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]] else { return true }
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let p = CGPoint(x: cocoa.x, y: (NSScreen.screens.first?.frame.height ?? 0) - cocoa.y)  // Quartz
+        return !list.contains { w in
+            let layer = w[kCGWindowLayer as String] as? Int ?? 0
+            guard layer >= 0, !((w[kCGWindowOwnerPID as String] as? pid_t) == ownPID && layer == 0),
+                  (w[kCGWindowAlpha as String] as? Double ?? 1) > 0.01,
+                  let bd = w[kCGWindowBounds as String] as? NSDictionary,
+                  let r = CGRect(dictionaryRepresentation: bd as CFDictionary) else { return false }
+            return r.contains(p)
+        }
     }
 
     private var observedIsFinder: Bool {

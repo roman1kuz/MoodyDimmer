@@ -91,7 +91,8 @@ final class DragWatcher {
                   let pid = w[kCGWindowOwnerPID as String] as? pid_t, pid != ownPID,
                   (w[kCGWindowAlpha as String] as? Double ?? 1) > 0.01,
                   let bd = w[kCGWindowBounds as String] as? NSDictionary,
-                  let r = CGRect(dictionaryRepresentation: bd as CFDictionary)
+                  let r = CGRect(dictionaryRepresentation: bd as CFDictionary),
+                  r.width > 8, r.height > 8   // invisible helper windows (Electron, Zoom…) don't count
             else { continue }
             windows.append((pid, CGRect(x: r.minX, y: primaryHeight - r.maxY, width: r.width, height: r.height)))
         }
