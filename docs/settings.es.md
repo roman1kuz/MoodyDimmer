@@ -50,9 +50,10 @@ Qué sigue iluminado mientras todo lo demás se oscurece:
 
 Cuando la app activa no tiene ventanas (cerraste la última, o una app se cerró y el foco no pasó a ninguna parte),
 sigue iluminada con la misma regla la ventana superior que quede en pantalla, para que las ventanas restantes no se
-pierdan en el fondo oscurecido. En el escritorio (hiciste clic en él, así que Finder está activo sin ventanas) y con
-la pantalla vacía no hay efecto. Cerrar o minimizar la última ventana de Finder (una carpeta, la Papelera) no cuenta
-como el escritorio: el efecto sigue en las demás ventanas.
+pierdan en el fondo oscurecido. En el escritorio (Finder activo sin ventanas: hiciste clic en un ítem del escritorio o
+cambiaste a Finder) y con la pantalla vacía no hay efecto, para que los ítems del escritorio no queden oscurecidos. Un
+clic en una zona vacía del escritorio no cambia nada, y cerrar o minimizar la última ventana de Finder (una carpeta, la
+Papelera) tampoco cuenta como el escritorio: el efecto sigue en las demás ventanas.
 
 ## Varias pantallas
 
@@ -69,7 +70,7 @@ Cada pantalla funciona por separado:
 - *Quitar el efecto al arrastrar* quita el efecto solo de la pantalla bajo el puntero.
 - Con *Oscurecer solo la pantalla activa*, las demás pantallas no reciben ningún efecto.
 
-Hacer clic en el escritorio (Finder activo sin ventanas) quita el efecto de todas las pantallas, igual que Mission
+Trabajar con el escritorio (Finder activo sin ventanas) quita el efecto de todas las pantallas, igual que Mission
 Control, App Exposé y Mostrar escritorio.
 
 ## Comportamiento

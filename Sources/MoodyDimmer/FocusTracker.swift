@@ -133,9 +133,10 @@ final class FocusTracker {
     private var mouseMonitor: Any?
     private var mouseDownMonitor: Any?
     /// A Finder window was closed or minimized while Finder was active. macOS keeps Finder active after its last
-    /// window goes, which looks just like the desktop being clicked, but the user is still working with the
-    /// windows left: they keep the effect (the top one bright). Cleared when another app activates or a click lands
-    /// while Finder is active (on the desktop, or Finder's menu).
+    /// window goes, which looks just like the user going to the desktop, but they're still working with the
+    /// windows left: those keep the effect (the top one bright). Cleared when an app is activated (Finder too,
+    /// e.g. by clicking a desktop item while another app is active) or a desktop item is clicked. A click on the
+    /// bare desktop doesn't count: on macOS 27 it doesn't activate Finder either, so it changes nothing elsewhere.
     private var finderWindowClosed = false
     private let ownPID = ProcessInfo.processInfo.processIdentifier
     /// Screens currently showing a full screen Space. The Space type changes only on a Space change,
@@ -214,11 +215,15 @@ final class FocusTracker {
         // a mouse click. Fires on clicks only; monitoring the mouse needs no permission.
         // The monitor sees the event before the app handles it (e.g. closes a window via the
         // close button), so delayed rechecks are needed too.
-        // A click on the desktop after Finder's last window closed: the user is on the desktop now. The press comes
-        // before the release that closes a window, so it can't clear the mark the close sets.
+        // A click on a desktop item after Finder's last window closed: the user is working with the desktop now, and
+        // the items mustn't sit under the effect. The press comes before the release that closes a window, so it
+        // can't clear the mark the close sets.
         mouseDownMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] _ in
-            guard let self, self.finderWindowClosed, Self.isOnDesktop(NSEvent.mouseLocation) else { return }
+            guard let self, self.finderWindowClosed else { return }
+            let p = NSEvent.mouseLocation
+            guard Self.isOnDesktop(p), self.isOnDesktopItem(p) else { return }
             self.finderWindowClosed = false
+            self.scheduleUpdate()
         }
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] _ in
             self?.scheduleUpdate()
@@ -243,7 +248,7 @@ final class FocusTracker {
         if let m = mouseDownMonitor { NSEvent.removeMonitor(m) }
         mouseMonitor = nil
         mouseDownMonitor = nil
-        finderWindowClosed = false
+        // finderWindowClosed is kept: turning the effect off and on again doesn't send the user to the desktop.
         detach()
         lastTarget = nil
         delivered = false
@@ -304,10 +309,16 @@ final class FocusTracker {
     func refresh(force: Bool) {
         guard running else { return }
         if force { fullscreenSpaceScreens = Spaces.fullscreenScreens() }
-        let front = NSWorkspace.shared.frontmostApplication
-        // Our own app is in front (an alert, the shortcut recorder): keep things as they are. A pending
-        // highlight under the pointer can't be applied now, so it's dropped rather than left hanging.
-        if front?.processIdentifier == ownPID { peekWindowID = nil; return }
+        var front = NSWorkspace.shared.frontmostApplication
+        // Our own app is in front (an alert, the shortcut recorder, or our menu while no other app was active):
+        // keep things as they are. A pending highlight under the pointer can't be applied now, so it's dropped
+        // rather than left hanging. With nothing shown yet (the effect was just turned on) or a forced refresh,
+        // there's nothing to keep: go by the top window on screen, as when no app is active.
+        if front?.processIdentifier == ownPID {
+            peekWindowID = nil
+            if delivered && !force { return }
+            front = nil
+        }
         // There may be no active app at all (an app quit and focus went nowhere),
         // or it is already terminating: that means "no active window".
         var target: FocusTarget?
@@ -518,7 +529,8 @@ final class FocusTracker {
     }
 
     /// Nothing but the desktop under the point: no window of any level (the menu bar, the Dock, menus and other
-    /// apps' panels are windows too), other than our overlays. Checked only on a click, while `finderWindowClosed`.
+    /// apps' panels are windows too), other than our overlays. Checked only on a click, while `finderWindowClosed`,
+    /// so a desktop item covered by a window doesn't count.
     private static func isOnDesktop(_ cocoa: CGPoint) -> Bool {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]] else { return true }
@@ -532,6 +544,36 @@ final class FocusTracker {
                   let r = CGRect(dictionaryRepresentation: bd as CFDictionary) else { return false }
             return r.contains(p)
         }
+    }
+
+    /// A desktop item (an icon or its name) is under the point. Finder exposes the desktop as a scroll area with the
+    /// items inside; with desktop items turned off there's none. The items' frames are compared rather than their
+    /// roles, so the exact AX structure doesn't matter. Only checked on a click, while `finderWindowClosed`.
+    private func isOnDesktopItem(_ cocoa: CGPoint) -> Bool {
+        guard observedIsFinder, let app = appElement else { return false }
+        let p = CGPoint(x: cocoa.x, y: (NSScreen.screens.first?.frame.height ?? 0) - cocoa.y)  // AX: top-left origin
+        func attribute(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(e, name as CFString, &value) == .success ? value : nil
+        }
+        func children(_ e: AXUIElement) -> [AXUIElement] { attribute(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+        func frame(_ e: AXUIElement) -> CGRect? {
+            var pos = CGPoint.zero, size = CGSize.zero
+            guard let p = attribute(e, kAXPositionAttribute), let s = attribute(e, kAXSizeAttribute),
+                  AXValueGetValue(p as! AXValue, .cgPoint, &pos), AXValueGetValue(s as! AXValue, .cgSize, &size)
+            else { return nil }
+            return CGRect(origin: pos, size: size)
+        }
+        // An item is far smaller than the screen; the desktop's own groups span all of it.
+        let screenArea = NSScreen.screens.map { $0.frame.width * $0.frame.height }.max() ?? 0
+        func containsItem(_ e: AXUIElement, depth: Int) -> Bool {
+            children(e).contains { child in
+                if let f = frame(child), f.contains(p), f.width * f.height < screenArea / 4 { return true }
+                return depth < 3 && containsItem(child, depth: depth + 1)
+            }
+        }
+        return children(app).contains { (attribute($0, kAXRoleAttribute) as? String) == kAXScrollAreaRole
+            && containsItem($0, depth: 1) }
     }
 
     private var observedIsFinder: Bool {

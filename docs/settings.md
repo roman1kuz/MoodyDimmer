@@ -49,8 +49,9 @@ What stays bright while everything else is dimmed:
 
 When the active app has no windows (you closed its last one, or an app quit and focus went nowhere), the top window
 left on screen stays bright with the same rule, so the remaining windows don't sit in the dimmed background. On the
-desktop (you clicked it, so Finder is active without windows) and on an empty screen there's no effect. Closing or
-minimizing Finder's last window (a folder, the Trash) doesn't count as the desktop: the effect stays on the other
+desktop (Finder active without windows: you clicked a desktop item or switched to Finder) and on an empty screen
+there's no effect, so the desktop items aren't dimmed. A click on the bare desktop changes nothing, and closing or
+minimizing Finder's last window (a folder, the Trash) doesn't count as the desktop either: the effect stays on the other
 windows.
 
 ## Several displays
@@ -66,7 +67,7 @@ Each display works on its own:
 - *Hide While Dragging* removes the effect only from the display under the pointer.
 - With *Dim Active Display Only* the other displays get no effect at all.
 
-Clicking the desktop (Finder active without windows) removes the effect from every display, and so do Mission
+Working with the desktop (Finder active without windows) removes the effect from every display, and so do Mission
 Control, App Exposé and Show Desktop.
 
 ## Behavior
