@@ -587,7 +587,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         peekRow = check("Highlight Window Under Pointer") { $0.settings.highlightUnderPointer.toggle() }
         shakeRow = check("Shake Pointer to Toggle") { $0.settings.shakeToToggle.toggle() }
         hapticsRow = check("Trackpad Haptics") { $0.settings.haptics.toggle() }
-        loginRow = check("Launch at Login") { $0.toggleLogin() }
+        loginRow = check("Launch at Login") { $0.toggleLogin(); $0.syncLoginRow() }
         shortcutItem = item("Keyboard Shortcut", #selector(changeShortcut))
 
         let iconItem = item("Menu Bar Icon", nil)
@@ -676,6 +676,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         // the text lines up with the rows (measured on macOS 27).
         for i in menu.items where i.view == nil && !i.isSeparatorItem { i.offStateImage = Self.stateColumnSpacer }
         permissionItem.isHidden = Permissions.isTrusted
+        syncLoginRow()
         sync()
     }
 
@@ -709,7 +710,6 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         activeScreenRow.isOn = settings.dimActiveScreenOnly
         tiledRow.isOn = settings.keepTiledBright
         peekRow.isOn = settings.highlightUnderPointer
-        loginRow.isOn = SMAppService.mainApp.status == .enabled
         let unavailable = shortcutUnavailable && settings.shortcut != nil ? " (\(L("unavailable")))" : ""
         shortcutItem.title = "\(L("Keyboard Shortcut")): \(settings.shortcut?.display ?? L("None"))\(unavailable)…"
         shakeRow.isOn = settings.shakeToToggle
@@ -722,8 +722,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     private var shownIcon: (style: MenuBarIconStyle, theme: MenuBarIconTheme)?
 
+    /// "Launch at Login" from the system. Asking costs about a millisecond (a call to the background task service),
+    /// so it isn't part of sync(), which runs at every slider step: only when the menu opens, after the item is
+    /// pressed, and when the menu is built. Nothing else changes it while the menu is open.
+    private func syncLoginRow() {
+        loginRow.isOn = SMAppService.mainApp.status == .enabled
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
         permissionItem.isHidden = Permissions.isTrusted
+        syncLoginRow()
         sync()
         onMenuWillOpen?()
     }
