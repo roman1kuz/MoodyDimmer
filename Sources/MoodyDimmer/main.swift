@@ -87,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.overlays.rebuildScreens()
             self.tracker.refresh(force: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.overlays.recheckStreamedDisplays() }
         }
 
         Permissions.requestIfNeeded()

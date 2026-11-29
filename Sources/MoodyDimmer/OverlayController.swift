@@ -19,7 +19,7 @@ private final class ScreenOverlay {
 
     /// A display a program streams to another device through screen capture (see Displays): its overlay is never
     /// left out of capture, or the device would show no effect.
-    let streamed: Bool
+    var streamed: Bool
 
     init(screen: NSScreen, coverMenuBar: Bool, hideInScreenshots: Bool, streamed: Bool) {
         screenFrame = screen.frame
@@ -96,6 +96,20 @@ final class OverlayController {
         if on { suspendReasons.insert(reason) } else { suspendReasons.remove(reason) }
         guard suspended != was else { return }
         update(target: target)
+    }
+
+    /// The display types again, a moment after a display change: IOKit may describe a just-connected monitor's
+    /// graphics output only after the change is announced, which would have made it look streamed.
+    func recheckStreamedDisplays() {
+        let vendors = Displays.hardwareVendors()
+        for s in screens {
+            guard let screen = NSScreen.screens.first(where: { $0.frame == s.screenFrame }) else { continue }
+            let streamed = !Displays.isHardware(screen, vendors: vendors)
+            guard streamed != s.streamed else { continue }
+            log.debug("\(screen.localizedName, privacy: .public) is \(streamed ? "streamed" : "a hardware display", privacy: .public) after all")
+            s.streamed = streamed
+            s.window.setHiddenFromCapture(settings.hideInScreenshots && !streamed)
+        }
     }
 
     /// Hide in Screenshots changed.
