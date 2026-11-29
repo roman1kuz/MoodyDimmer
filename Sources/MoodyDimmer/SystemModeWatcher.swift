@@ -58,7 +58,8 @@ final class SystemModeWatcher {
             subscribed = true
             registered = WindowEvents.subscribe { [weak self] type, window in self?.handle(type, window: window) }
         }
-        if !registered { startPolling() }
+        // A marker that needs process connection events falls back to polling without them too.
+        if !registered || (marker.followsClients && !WindowEvents.clientEventsAvailable) { startPolling() }
     }
 
     func stop() {

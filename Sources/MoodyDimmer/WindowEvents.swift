@@ -16,6 +16,9 @@ enum WindowEvents {
     typealias Handler = (_ type: UInt32, _ window: CGWindowID) -> Void
     private static var handlers: [Handler] = []
     private static var registered: Bool?
+    /// `clientConnected` / `clientDisconnected` could be registered too (they're optional: without them only the
+    /// screenshot interface can't be noticed by events).
+    private(set) static var clientEventsAvailable = false
 
     /// Adds a handler; false when SkyLight's notify API is unavailable (the handler is then never called).
     @discardableResult
@@ -44,8 +47,7 @@ enum WindowEvents {
             }
         }
         guard register(proc, shown, nil) == 0, register(proc, destroyed, nil) == 0 else { return false }
-        _ = register(proc, clientConnected, nil)
-        _ = register(proc, clientDisconnected, nil)
+        clientEventsAvailable = register(proc, clientConnected, nil) == 0 && register(proc, clientDisconnected, nil) == 0
         return true
     }
 
