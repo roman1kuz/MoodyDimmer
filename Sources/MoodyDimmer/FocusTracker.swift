@@ -165,10 +165,12 @@ final class FocusTracker {
             subscribedToWindowEvents = true
             WindowEvents.subscribe { [weak self] type, window in
                 guard let self, self.running else { return }
-                // The bright window itself was destroyed: react at once instead of waiting for a delayed recheck
-                // (a close is usually caught earlier through AX). While following the top window, any change counts.
+                // A bright window was destroyed (on any display), or the one an overlay sits below: react at once
+                // instead of waiting for a delayed recheck. A close in the active app is usually caught earlier
+                // through AX, but the top windows of the other displays belong to apps that aren't observed, and
+                // one that closes by itself posts nothing else. While following the top window, any change counts.
                 if self.followingTopWindow || (self.waitingForLaunchWindow && type == WindowEvents.shown)
-                    || (type == WindowEvents.destroyed && window == self.lastTarget?.topID) {
+                    || (type == WindowEvents.destroyed && self.isTargetWindow(window)) {
                     self.scheduleUpdate()
                 }
             }
@@ -222,6 +224,11 @@ final class FocusTracker {
             self?.refreshSoon()
         }
         frontAppChanged(NSWorkspace.shared.frontmostApplication?.processIdentifier)
+    }
+
+    /// The window is one a target keeps bright or puts its overlay below, on any display.
+    private func isTargetWindow(_ window: CGWindowID) -> Bool {
+        lastTarget?.all.contains { $0.topID == window || $0.orderBelowID == window } == true
     }
 
     func stop() {

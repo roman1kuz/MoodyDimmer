@@ -13,6 +13,9 @@ private final class ScreenOverlay {
     var peekID: CGWindowID?
     /// A focus change is animating; the final reorder and mask come when it ends.
     var transitioning = false
+    /// A newer target for the same window that came in while the change was animating (a window of the app moved
+    /// or resized meanwhile): applied when the animation ends instead of the one it started with.
+    var latest: FocusTarget?
 
     init(screen: NSScreen, coverMenuBar: Bool, hiddenFromCapture: Bool) {
         screenFrame = screen.frame
@@ -49,19 +52,24 @@ final class OverlayController {
         let cover = settings.dimMenuBar, hidden = settings.hideInScreenshots
         screens = NSScreen.screens.map { ScreenOverlay(screen: $0, coverMenuBar: cover, hiddenFromCapture: hidden) }
         for s in screens { s.window.effectView.apply(effects, duration: 0) }
-        if let target { show(target, duration: 0) }
+        apply(duration: 0)
     }
 
     /// New target from the tracker.
     func update(target newTarget: FocusTarget?) {
         target = newTarget
-        let d = settings.animationDuration
-        guard settings.enabled, !suspended else { hideAll(duration: d); return }
-        if let t = newTarget {
-            show(t, duration: d)
-        } else {
-            hideAll(duration: d)  // no windows on screen, or the desktop is active
+        apply(duration: settings.animationDuration)
+    }
+
+    /// Shows the current target, or nothing while the effect is off or suspended. Everything that shows the
+    /// overlays goes through here, so a rebuild (Dim Menu Bar, a display change) can't bring back an effect
+    /// that's turned off.
+    private func apply(duration d: TimeInterval) {
+        guard settings.enabled, !suspended, let target else {
+            hideAll(duration: d)  // off, suspended, no windows on screen, or the desktop is active
+            return
         }
+        show(target, duration: d)
     }
 
     /// Effect strength or kind changed.
@@ -91,8 +99,7 @@ final class OverlayController {
     }
 
     func setEnabled(_ on: Bool) {
-        if on, !suspended, let target { show(target, duration: settings.animationDuration) }
-        else { hideAll(duration: settings.animationDuration) }
+        apply(duration: settings.animationDuration)
     }
 
     // MARK: - Ordering
@@ -121,7 +128,9 @@ final class OverlayController {
                 // the pointer brightens and dims the same way.
                 switchWindows(s, to: t, duration: d)
             } else if s.transitioning, s.topID == t.topID {
-                // A recheck while the change to this window is still animating: it ends in the same place.
+                // A recheck while the change to this window is still animating: it ends in the same place, with
+                // the newest holes (a window of the app may have moved or resized meanwhile).
+                s.latest = t
                 continue
             } else {
                 // Same top window (holes changed) or instant mode.
@@ -139,6 +148,7 @@ final class OverlayController {
     private func place(_ s: ScreenOverlay, target t: FocusTarget) {
         let w = s.window
         s.transitioning = false
+        s.latest = nil
         w.effectView.setMask(maskPath(holes: t.holes, frame: w.frame))
         w.wantVisible = true
         orderBelow(w, t.orderBelowID)
@@ -185,13 +195,21 @@ final class OverlayController {
         }
 
         s.transitioning = true
+        s.latest = nil
         w.effectView.transitionMask(
             fixed: localPath(fixed, frame: f),
             fadeIn: localPath(fadeIn, frame: f),
             fadeOut: localPath(fadeOut, frame: f),
             duration: d, before: before
-        ) { [weak s] in
-            guard let s, s.transitioning, s.window.wantVisible else { return }
+        ) { [weak self, weak s] in
+            guard let self, let s, s.transitioning, s.window.wantVisible else { return }
+            if let latest = s.latest {
+                // Changed while animating: end with the newest target rather than the one the change started with.
+                self.place(s, target: latest)
+                s.bright = latest.brightRegion
+                s.holes = latest.holes
+                return
+            }
             s.transitioning = false
             after()
         }
@@ -233,6 +251,7 @@ final class OverlayController {
         s.topID = nil
         s.peekID = nil
         s.transitioning = false
+        s.latest = nil
         w.wantVisible = false
         guard w.isVisible else { return }
         fade(w, to: 0, duration: d) { [weak w] in

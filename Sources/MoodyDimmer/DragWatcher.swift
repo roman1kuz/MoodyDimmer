@@ -16,8 +16,10 @@ final class DragWatcher {
     private var countAtMouseDown = 0
     private var downPoint: NSPoint = .zero
     private var lastCheck: TimeInterval = 0
-    /// The source app's windows (Cocoa coordinates), known once the drag has started.
-    private var sourceRects: [CGRect]?
+    /// Once the drag has started: the app it started from and the windows on screen, front to back (Cocoa
+    /// coordinates). The item is inside the source when the top window under it is one of that app's: a window of
+    /// another app lying over a source window counts as outside.
+    private var layout: (source: pid_t, windows: [(pid: pid_t, rect: CGRect)])?
     private var screen: CGRect?
     private let ownPID = ProcessInfo.processInfo.processIdentifier
 
@@ -43,28 +45,32 @@ final class DragWatcher {
         countAtMouseDown = dragPasteboard.changeCount
         downPoint = NSEvent.mouseLocation
         lastCheck = 0
-        sourceRects = nil
+        layout = nil
         setScreen(nil)
     }
 
     private func mouseDragged(_ e: NSEvent) {
         let p = NSEvent.mouseLocation
-        if sourceRects == nil {
+        if layout == nil {
             // Not yet known whether this is a drag: check the pasteboard at most every 50 ms and only after
             // a noticeable move, so window moves and selections don't cost extra calls.
             guard hypot(p.x - downPoint.x, p.y - downPoint.y) > 4, e.timestamp - lastCheck > 0.05 else { return }
             lastCheck = e.timestamp
             guard dragPasteboard.changeCount != countAtMouseDown else { return }
-            sourceRects = Self.windowsOfApp(at: downPoint, excluding: ownPID)
+            let windows = Self.windows(excluding: ownPID)
+            // The list goes front to back: the first window under the point is the drag source.
+            guard let source = windows.first(where: { $0.rect.contains(downPoint) })?.pid else { return }
+            layout = (source, windows)
         }
-        guard let rects = sourceRects else { return }
-        guard !rects.contains(where: { $0.contains(p) }) else { setScreen(nil); return }
+        guard let layout else { return }
+        let top = layout.windows.first { $0.rect.contains(p) }
+        guard top?.pid != layout.source else { setScreen(nil); return }
         // Off every display for a moment (a corner between displays): keep the one it was on.
         setScreen(NSScreen.screens.first { NSMouseInRect(p, $0.frame, false) }?.frame ?? screen)
     }
 
     private func mouseUp() {
-        sourceRects = nil
+        layout = nil
         setScreen(nil)
     }
 
@@ -74,8 +80,8 @@ final class DragWatcher {
         onScreenChanged?(value)
     }
 
-    /// All visible normal windows of the app that owns the window under the point (where the drag began).
-    private static func windowsOfApp(at point: NSPoint, excluding ownPID: pid_t) -> [CGRect] {
+    /// The visible normal windows on screen, front to back.
+    private static func windows(excluding ownPID: pid_t) -> [(pid: pid_t, rect: CGRect)] {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]] else { return [] }
         let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
@@ -89,8 +95,6 @@ final class DragWatcher {
             else { continue }
             windows.append((pid, CGRect(x: r.minX, y: primaryHeight - r.maxY, width: r.width, height: r.height)))
         }
-        // The list goes front to back: the first window under the point is the drag source.
-        guard let source = windows.first(where: { $0.rect.contains(point) }) else { return [] }
-        return windows.filter { $0.pid == source.pid }.map(\.rect)
+        return windows
     }
 }
