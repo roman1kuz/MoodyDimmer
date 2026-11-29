@@ -69,11 +69,14 @@ final class ShakeDetector {
     private var armed = true
 
     /// Forgets the shake in progress (shake to toggle was turned off, or a mouse button went down): the next move
-    /// starts afresh, as after a pause.
+    /// starts afresh, as after a pause. The time of the last move is kept, so a shake that just fired still needs
+    /// the pointer to rest before the next one counts.
     func reset() {
         strokes.removeAll()
-        lastTime = 0
+        restart = true
     }
+    /// The next move starts afresh (see `reset`).
+    private var restart = false
 
     private func reset(at p: CGPoint, time: TimeInterval) {
         strokes.removeAll()
@@ -97,7 +100,7 @@ final class ShakeDetector {
     func moved(_ p: CGPoint, at now: TimeInterval) {
         defer { lastTime = now; last = p }
         if now - lastTime > rearmRest { armed = true }
-        if now - lastTime > maxPause { reset(at: p, time: now); return }
+        if restart || now - lastTime > maxPause { restart = false; reset(at: p, time: now); return }
         path += Self.distance(p, last)
         let d = Self.distance(p, strokeStart)
 
