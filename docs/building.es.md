@@ -50,7 +50,8 @@ integrados. macOS añade Liquid Glass y genera las versiones transparente y tint
 Las publicaciones las compila GitHub Actions (`.github/workflows/release.yml`) y las firma con el mismo certificado
 *Moody Dimmer Local Signing*, así que el acceso de Accesibilidad se mantiene entre actualizaciones.
 
-1. Pon la nueva versión en `Resources/Info.plist` (`CFBundleShortVersionString`) y haz un commit.
+1. Pon la nueva versión en `Resources/Info.plist`, tanto en `CFBundleShortVersionString` como en `CFBundleVersion`
+   (el workflow comprueba que coincidan), y haz un commit.
 2. Marca el commit con una etiqueta anotada y súbela; el mensaje de la etiqueta será la descripción de la publicación:
    ```sh
    git tag -a v1.0.1 -m "Correcciones …"

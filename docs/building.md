@@ -49,7 +49,8 @@ Glass and derives the clear and tinted looks. The build compiles it with Xcode's
 Releases are built by GitHub Actions (`.github/workflows/release.yml`) and signed with the same *Moody Dimmer Local
 Signing* certificate, so Accessibility access survives updates.
 
-1. Set the new version in `Resources/Info.plist` (`CFBundleShortVersionString`) and commit.
+1. Set the new version in `Resources/Info.plist`, in both `CFBundleShortVersionString` and `CFBundleVersion` (the
+   workflow checks they match), and commit.
 2. Tag the commit with an annotated tag and push it; the tag's message becomes the release notes:
    ```sh
    git tag -a v1.0.1 -m "Fixes …"

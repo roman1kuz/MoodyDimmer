@@ -49,7 +49,8 @@ swift scripts/make-icon.swift "$PWD" --preview "$PWD/Design/AppIcon"  # прев
 Релизы собирает GitHub Actions (`.github/workflows/release.yml`) и подписывает тем же сертификатом *Moody Dimmer Local
 Signing*, поэтому доступ Accessibility при обновлениях сохраняется.
 
-1. Поставьте новую версию в `Resources/Info.plist` (`CFBundleShortVersionString`) и сделайте коммит.
+1. Поставьте новую версию в `Resources/Info.plist`, и в `CFBundleShortVersionString`, и в `CFBundleVersion` (workflow
+   проверяет, что они совпадают), и сделайте коммит.
 2. Отметьте коммит аннотированным тегом и запушьте его; текст тега станет описанием релиза:
    ```sh
    git tag -a v1.0.1 -m "Исправления …"
