@@ -138,9 +138,13 @@ final class FocusTracker {
     /// A Finder window was closed or minimized while Finder was active. macOS keeps Finder active after its last
     /// window goes, which looks just like the user going to the desktop, but they're still working with the
     /// windows left: those keep the effect (the top one bright). Cleared when an app is activated (Finder too,
-    /// e.g. by clicking a desktop item while another app is active) or a desktop item is clicked. A click on the
-    /// bare desktop doesn't count: on macOS 27 it doesn't activate Finder either, so it changes nothing elsewhere.
+    /// e.g. by clicking a desktop item while another app is active), also while the effect is off, or a desktop
+    /// item is clicked. A click on the bare desktop doesn't count: on macOS 27 it doesn't activate Finder either, so
+    /// it changes nothing elsewhere. Turning the effect off and on again keeps it: that doesn't send the user to the
+    /// desktop.
     private var finderWindowClosed = false
+    /// Clears `finderWindowClosed` on activations while the effect is off (registered once, for the app's lifetime).
+    private var offActivationToken: NSObjectProtocol?
     private let ownPID = ProcessInfo.processInfo.processIdentifier
     /// Screens currently showing a full screen Space. The Space type changes only on a Space change,
     /// so it is computed once per event, not on every refresh.
@@ -186,9 +190,18 @@ final class FocusTracker {
             }
         }
         let nc = NSWorkspace.shared.notificationCenter
+        if offActivationToken == nil {
+            offActivationToken = nc.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil,
+                                                queue: .main) { [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                guard let self, !self.running, app?.processIdentifier != self.ownPID else { return }
+                self.finderWindowClosed = false
+            }
+        }
         workspaceTokens = [
             nc.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
                 let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                if app?.processIdentifier != self?.ownPID { self?.finderWindowClosed = false }
                 self?.frontAppChanged(app?.processIdentifier)
             },
             // After an app quits, macOS activates the next one with a delay, or none at all.
@@ -262,7 +275,7 @@ final class FocusTracker {
         if let m = mouseDownMonitor { NSEvent.removeMonitor(m) }
         mouseMonitor = nil
         mouseDownMonitor = nil
-        // finderWindowClosed is kept: turning the effect off and on again doesn't send the user to the desktop.
+        // finderWindowClosed is kept (see there).
         detach()
         lastTarget = nil
         delivered = false
@@ -280,7 +293,6 @@ final class FocusTracker {
 
     private func frontAppChanged(_ pid: pid_t?) {
         guard let pid, pid != ownPID else { return }
-        finderWindowClosed = false
         log.debug("activated pid \(pid)")
         // AX is attached before the refresh, on purpose. WindowServer raises the activated app's window a little after
         // the activation is announced; attaching takes some tens of milliseconds, by which time the window is usually
