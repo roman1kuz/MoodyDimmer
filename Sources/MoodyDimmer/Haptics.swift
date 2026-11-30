@@ -71,7 +71,8 @@ enum Haptics {
         event.getIntegerValueField(.mouseEventSubtype) == Int64(NSEvent.EventSubtype.touch.rawValue)
     }
 
-    /// A scroll with a gesture phase comes from a trackpad (or a Magic Mouse, which has no actuator: harmless).
+    /// A scroll with a gesture phase comes from a trackpad, or from a Magic Mouse: the event doesn't tell which
+    /// device sent it, and the tap goes to every trackpad (see Actuator), which a hand on the mouse doesn't feel.
     static func isScrollFromTrackpad(_ event: NSEvent) -> Bool {
         event.hasPreciseScrollingDeltas && (!event.phase.isEmpty || !event.momentumPhase.isEmpty)
     }
