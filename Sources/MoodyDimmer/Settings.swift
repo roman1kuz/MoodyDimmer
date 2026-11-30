@@ -149,9 +149,12 @@ final class Settings {
     /// Global shortcut that turns the effect on and off; nil = none.
     var shortcut: Shortcut? {
         get {
-            let code = d.integer(forKey: Key.shortcutKeyCode)
-            guard code >= 0, let display = d.string(forKey: Key.shortcutDisplay) else { return nil }
-            return Shortcut(keyCode: UInt32(code), modifiers: UInt32(d.integer(forKey: Key.shortcutModifiers)), display: display)
+            // A number out of range (-1 for no shortcut, or a hand-edited value) means none: converting it as is
+            // would crash every launch.
+            guard let code = UInt32(exactly: d.integer(forKey: Key.shortcutKeyCode)),
+                  let modifiers = UInt32(exactly: d.integer(forKey: Key.shortcutModifiers)),
+                  let display = d.string(forKey: Key.shortcutDisplay) else { return nil }
+            return Shortcut(keyCode: code, modifiers: modifiers, display: display)
         }
         set {
             d.set(newValue.map { Int($0.keyCode) } ?? -1, forKey: Key.shortcutKeyCode)
