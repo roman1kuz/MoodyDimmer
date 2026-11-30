@@ -51,8 +51,8 @@
   process shows a `touchshield` window (layer 1498) over the screen, and the effect steps aside while it's there (see
   [macOS internals](#macos-internals-it-relies-on)). A display that a program streams to another device gets its picture through
   capture too, so its overlay stays capturable: such a display has no graphics output of its own, which is how it's
-  told apart (`Displays.swift`: a display is hardware when it's built in or an IOKit framebuffer's display has its
-  vendor number).
+  told apart (`Displays.swift`: macOS names the graphics output each display is attached to, see
+  [macOS internals](#macos-internals-it-relies-on)).
 
 ## Effects
 
@@ -89,6 +89,10 @@ is loaded with `dlsym` or checked defensively: if a future macOS changes it, the
 - **The Space type of each display** (`CGSCopyManagedDisplaySpaces`), for full screen Spaces, with an `AXFullScreen`
   check as the fallback.
 - **The window number of an Accessibility element** (`_AXUIElementGetWindow`).
+- **The graphics output of each display** (CoreDisplay `CoreDisplay_DisplayCreateInfoDictionary`, its
+  `IODisplayLocation`), to keep the overlay capturable on displays that a program streams to another device: they
+  have none. The fallback compares vendor numbers with the displays on IOKit's framebuffers, which a virtual display
+  carrying a real monitor's vendor number gets past.
 - **The blur radius**, set on the internal `CABackdropLayer` of `NSVisualEffectView`; the fallback sets blur strength
   through opacity.
 - **The trackpad's actuator** (MultitouchSupport), for haptic feedback; the fallback is `NSHapticFeedbackManager`.

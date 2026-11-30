@@ -56,9 +56,10 @@ final class OverlayController {
         // close(), not orderOut: otherwise old windows stay in NSApp.windows and are never released.
         screens.forEach { $0.window.close() }
         let cover = settings.dimMenuBar, hidden = settings.hideInScreenshots
-        let vendors = Displays.hardwareVendors()
-        screens = NSScreen.screens.map { screen in
-            let streamed = !Displays.isHardware(screen, vendors: vendors)
+        let all = NSScreen.screens
+        let displays = Displays.Snapshot(screens: all)
+        screens = all.map { screen in
+            let streamed = displays.isStreamed(screen)
             if streamed { log.debug("\(screen.localizedName, privacy: .public) is streamed: its overlay stays capturable") }
             return ScreenOverlay(screen: screen, coverMenuBar: cover, hideInScreenshots: hidden, streamed: streamed)
         }
@@ -98,13 +99,15 @@ final class OverlayController {
         update(target: target)
     }
 
-    /// The display types again, a moment after a display change: IOKit may describe a just-connected monitor's
-    /// graphics output only after the change is announced, which would have made it look streamed.
+    /// The display types again, a moment after a display change: a just-connected monitor's graphics output may be
+    /// described only after the change is announced (IOKit's framebuffer attributes were seen to lag), which would
+    /// have made it look streamed.
     func recheckStreamedDisplays() {
-        let vendors = Displays.hardwareVendors()
+        let all = NSScreen.screens
+        let displays = Displays.Snapshot(screens: all)
         for s in screens {
-            guard let screen = NSScreen.screens.first(where: { $0.frame == s.screenFrame }) else { continue }
-            let streamed = !Displays.isHardware(screen, vendors: vendors)
+            guard let screen = all.first(where: { $0.frame == s.screenFrame }) else { continue }
+            let streamed = displays.isStreamed(screen)
             guard streamed != s.streamed else { continue }
             log.debug("\(screen.localizedName, privacy: .public) is \(streamed ? "streamed" : "a hardware display", privacy: .public) after all")
             s.streamed = streamed

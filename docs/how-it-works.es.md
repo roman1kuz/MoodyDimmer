@@ -57,8 +57,8 @@
   de captura (⌘⇧4, ⌘⇧5), el proceso `screencapture` muestra una ventana `touchshield` (capa 1498) sobre la pantalla, y
   el efecto se aparta mientras está ahí (ver [Mecanismos internos de macOS](#mecanismos-internos-de-macos)). Una pantalla que un programa
   transmite a otro dispositivo también obtiene la imagen mediante captura, así que su superposición sigue siendo
-  capturable: esa pantalla no tiene salida gráfica propia, y así se distingue (`Displays.swift`: una pantalla es de
-  hardware si es integrada o si un framebuffer de IOKit tiene una pantalla de su mismo fabricante).
+  capturable: esa pantalla no tiene salida gráfica propia, y así se distingue (`Displays.swift`: macOS indica la
+  salida gráfica a la que está conectada cada pantalla, ver [Mecanismos internos de macOS](#mecanismos-internos-de-macos)).
 
 ## Efectos
 
@@ -98,6 +98,10 @@ cambia, la app sigue funcionando con una alternativa.
 - **El tipo de Space de cada pantalla** (`CGSCopyManagedDisplaySpaces`), para los Spaces a pantalla completa, con una
   comprobación de `AXFullScreen` como alternativa.
 - **El número de ventana de un elemento de Accesibilidad** (`_AXUIElementGetWindow`).
+- **La salida gráfica de cada pantalla** (CoreDisplay, `CoreDisplay_DisplayCreateInfoDictionary`, su
+  `IODisplayLocation`), para que la superposición siga siendo capturable en las pantallas que un programa transmite a
+  otro dispositivo: no tienen ninguna. La alternativa compara el número de fabricante con las pantallas de los
+  framebuffers de IOKit, y una pantalla virtual con el número de fabricante de un monitor real la burla.
 - **El radio del desenfoque**, que se ajusta en la `CABackdropLayer` interna de `NSVisualEffectView`; la alternativa
   ajusta la intensidad mediante la opacidad.
 - **El actuador del trackpad** (MultitouchSupport), para la respuesta háptica; la alternativa es
