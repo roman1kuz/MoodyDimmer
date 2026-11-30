@@ -79,9 +79,14 @@ rm -f "$STAGE.hdiutil.log"
 $SIGNED_WITH_CERT && codesign --force --sign "$IDENTITY" "$DMG"
 
 if [[ "${1:-}" == "--install" ]]; then
+    # Copied next to the installed app first (no .app extension, so macOS doesn't take it for an app) and then
+    # swapped in by renaming, which is instant: a copy that fails or is interrupted leaves the installed app as is.
+    NEW="/Applications/.$NAME.app.new"
+    rm -rf "$NEW"
+    cp -R "$APP" "$NEW"
     pkill -x "$EXE" 2>/dev/null && sleep 0.5 || true
     rm -rf "$INSTALLED"
-    cp -R "$APP" "$INSTALLED"
+    mv "$NEW" "$INSTALLED"
     open "$INSTALLED"
     echo "Installed and launched: $INSTALLED"
 fi
