@@ -451,8 +451,9 @@ final class UpdateRow: MenuRow {
         spinnerTimer?.invalidate()
         spinnerTimer = nil
         if checking {
-            let timer = Timer(timeInterval: 1.0 / 12, repeats: true) { [weak self] _ in
-                guard let self else { return }
+            // The row may go while checking (the menu is rebuilt when the language changes): the timer stops then.
+            let timer = Timer(timeInterval: 1.0 / 12, repeats: true) { [weak self] t in
+                guard let self else { t.invalidate(); return }
                 self.spinnerStep = (self.spinnerStep + 1) % 8
                 self.needsDisplay = true
             }
