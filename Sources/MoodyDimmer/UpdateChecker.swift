@@ -8,8 +8,10 @@ private let updateLog = Logger(subsystem: "io.github.roman1kuz.moodydimmer", cat
 /// the release page, and for Homebrew installs also offers the upgrade command.
 enum UpdateChecker {
     static let repository = "roman1kuz/MoodyDimmer"
-    /// Cask token in the Homebrew tap. Its Caskroom folder means the app was installed with Homebrew.
+    /// Cask token in the Homebrew tap.
     static let caskToken = "moody-dimmer"
+    /// The app's name in the cask (its `app` stanza).
+    private static let caskApp = "Moody Dimmer.app"
 
     struct Release {
         let version: String
@@ -25,9 +27,17 @@ enum UpdateChecker {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 
+    /// This copy is the one Homebrew installed. Homebrew moves the app out of the cask's folder and leaves a link to
+    /// it there (`Caskroom/moody-dimmer/1.5.1/Moody Dimmer.app` → `/Applications/Moody Dimmer.app`): the folder
+    /// alone would also count an older copy run from elsewhere, which `brew upgrade` doesn't touch.
     static var installedWithHomebrew: Bool {
-        ["/opt/homebrew/Caskroom", "/usr/local/Caskroom"].contains {
-            FileManager.default.fileExists(atPath: "\($0)/\(caskToken)")
+        let running = Bundle.main.bundleURL.resolvingSymlinksInPath().path
+        let fm = FileManager.default
+        return ["/opt/homebrew/Caskroom", "/usr/local/Caskroom"].contains { root in
+            let cask = URL(fileURLWithPath: root).appendingPathComponent(caskToken)
+            let versions = (try? fm.contentsOfDirectory(at: cask, includingPropertiesForKeys: nil,
+                                                        options: .skipsHiddenFiles)) ?? []
+            return versions.contains { $0.appendingPathComponent(caskApp).resolvingSymlinksInPath().path == running }
         }
     }
 
