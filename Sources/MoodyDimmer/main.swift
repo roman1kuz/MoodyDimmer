@@ -91,9 +91,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         Permissions.requestIfNeeded()
+        updateSystemModeWatcher()  // before the tracker, see settingsChanged(.enabled)
         if settings.enabled { tracker.start() }
         updateDragWatcher()
-        updateSystemModeWatcher()
     }
 
     /// Highlight Window Under Pointer only matters while the effect is on.
@@ -135,14 +135,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch change {
         case .enabled:
             if settings.enabled {
+                // The system mode watchers first: a mode that's already up (the effect turned on from inside
+                // Mission Control) then suspends the effect before it ever shows.
+                updateSystemModeWatcher()
                 tracker.start()
                 tracker.refresh(force: true)
             } else {
                 overlays.setEnabled(false)
                 tracker.stop()
+                updateSystemModeWatcher()
             }
             updateDragWatcher()
-            updateSystemModeWatcher()
             updatePointerMonitor()
         case .focusMode:
             tracker.mode = settings.focusMode

@@ -60,6 +60,9 @@ final class SystemModeWatcher {
         }
         // A marker that needs process connection events falls back to polling without them too.
         if !registered || (marker.followsClients && !WindowEvents.clientEventsAvailable) { startPolling() }
+        // The mode may already be up (the effect turned on from inside Mission Control): its shield showed before
+        // anyone listened, so no event will tell.
+        rescan()
     }
 
     func stop() {
