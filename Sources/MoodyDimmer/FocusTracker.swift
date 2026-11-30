@@ -18,8 +18,10 @@ struct FocusTarget: Equatable {
     /// Extra holes (the app's other windows minus overlaps, windows tiled with the top window), global Cocoa
     /// coordinates.
     let holes: CGPath?
-    /// Other apps' windows that are bright with the top window: tiled with it (Keep Tiled Windows Bright), or lying
-    /// between the active app's windows (All App Windows). Highlight Window Under Pointer treats them as bright.
+    /// The windows besides the top one that are bright with it: the app's other windows and other apps' windows
+    /// lying between them (All App Windows), windows tiled with it (Keep Tiled Windows Bright). Highlight Window
+    /// Under Pointer treats them as bright, and one that's destroyed refreshes the target (it may belong to an app
+    /// that isn't observed: the top window's app on another display).
     let brightIDs: [CGWindowID]
     /// Screens fully covered by the active window (full screen video, app in full screen).
     /// No effect there: nothing to dim, and in a full screen Space the overlay would end up above the window.
@@ -257,7 +259,7 @@ final class FocusTracker {
         frontAppChanged(NSWorkspace.shared.frontmostApplication?.processIdentifier)
     }
 
-    /// The window is one a target keeps bright (the top window, or another app's window cut out with it) or puts its
+    /// The window is one a target keeps bright (the top window, or another window cut out with it) or puts its
     /// overlay below, on any display.
     private func isTargetWindow(_ window: CGWindowID) -> Bool {
         lastTarget?.all.contains { $0.topID == window || $0.orderBelowID == window || $0.brightIDs.contains(window) }
@@ -793,6 +795,7 @@ final class FocusTracker {
         // on the app's bright windows.
         var others: [(id: CGWindowID, rect: CGRect, between: Bool)] = []
         var appWindows: [CGRect] = []
+        var appWindowIDs: [CGWindowID] = []
         // Highlight Window Under Pointer: the window, every window on top of it, and where the overlay is. A window
         // that's part of a layout (Keep Tiled Windows Bright) is highlighted with the whole layout: the overlay goes
         // below the lowest of its windows. Otherwise which neighbours brighten would depend on their order.
@@ -865,6 +868,7 @@ final class FocusTracker {
 
             if owner == pid {
                 appWindows.append(rect)
+                appWindowIDs.append(w.id)
                 for i in others.indices where others[i].rect.intersects(rect) { others[i].between = true }
                 if appWindows.count >= 32, !peekPending { break }
             } else {
@@ -953,7 +957,7 @@ final class FocusTracker {
             }
         }
         return FocusTarget(topID: topID, orderBelowID: peekID != nil ? peekLowest ?? topID : topID, holes: holes,
-                           brightIDs: tiled.map(\.id) + betweenIDs,
+                           brightIDs: (mode == .app ? appWindowIDs : []) + tiled.map(\.id) + betweenIDs,
                            fullscreenScreens: fullscreen,
                            activeScreen: activeScreen,
                            orderOK: (peekID != nil ? peekOrderOK : orderOK) || fullscreen.contains(where: screens.contains),
