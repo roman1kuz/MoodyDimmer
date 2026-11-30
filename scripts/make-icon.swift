@@ -1,8 +1,8 @@
 // Generates the app icon. The app ships the dark theme of the `current` variant; every variant can also
 // be drawn in a light theme for comparison.
 //
-//   swift scripts/make-icon.swift "$PWD" [variant] [theme]   write the icon resources (default: `current`)
-//   swift scripts/make-icon.swift "$PWD" --preview <dir>     512 px PNGs of every variant in both themes
+//   swift scripts/make-icon.swift "$PWD"                   write the icon resources (the `current` variant and theme)
+//   swift scripts/make-icon.swift "$PWD" --preview <dir>   512 px PNGs of every variant in both themes
 //
 // Output (in Resources/):
 //   AppIcon.icon   Icon Composer format; build-app.sh compiles it with Xcode's actool
@@ -311,12 +311,14 @@ if args.count >= 3, args[1] == "--preview" {
     exit(0)
 }
 
-let variant = args.count >= 2 ? args[1] : current.variant
-let theme = args.count >= 3 ? args[2] : current.theme
-guard variants.contains(variant), themes.contains(theme) else {
-    print("Usage: make-icon.swift <root> [\(variants.joined(separator: "|"))] [\(themes.joined(separator: "|"))]")
+// The resources are made for the current variant and theme only: the layered icon below is drawn for it alone (the
+// other variants are for comparison, see --preview).
+guard args.count <= 1 else {
+    print("Usage: make-icon.swift <root>   or   make-icon.swift <root> --preview <dir>")
+    print("The icon resources are made for \(current.variant) \(current.theme) only; see the other variants with --preview.")
     exit(1)
 }
+let variant = current.variant, theme = current.theme
 let resources = root.appendingPathComponent("Resources")
 
 // Icon Composer icon, built the way the HIG asks for macOS 27: square, unmasked vector layers on a
@@ -407,4 +409,8 @@ let p = Process()
 p.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
 p.arguments = ["-c", "icns", tmpset.path, "-o", icnsOut.path]
 try p.run(); p.waitUntilExit()
-print(p.terminationStatus == 0 ? "Done (layered \(variant); flat .icns, no actool): \(resources.path)" : "iconutil failed")
+guard p.terminationStatus == 0 else {
+    print("iconutil failed")
+    exit(1)
+}
+print("Done (layered \(variant); flat .icns, no actool): \(resources.path)")
