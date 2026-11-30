@@ -33,7 +33,7 @@ _**M**y **O**ccasionally **O**dd **D**immer **Y**ields **D**arkness, **I**f **M*
 
 ## Установка
 
-Нужна macOS 26 или новее (разработано и проверено на macOS 27).
+Нужен Mac с Apple silicon и macOS 26 или новее (разработано и проверено на macOS 27).
 
 **Homebrew** (рекомендуется):
 

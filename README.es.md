@@ -32,7 +32,7 @@ _**M**y **O**ccasionally **O**dd **D**immer **Y**ields **D**arkness, **I**f **M*
 
 ## Instalación
 
-Requiere macOS 26 o posterior (desarrollada y probada en macOS 27).
+Requiere un Mac con Apple silicon y macOS 26 o posterior (desarrollada y probada en macOS 27).
 
 **Homebrew** (recomendado):
 

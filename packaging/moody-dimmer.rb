@@ -8,6 +8,7 @@ cask "moody-dimmer" do
   desc "Dims, blurs or adds film grain to everything except the active window"
   homepage "https://github.com/roman1kuz/MoodyDimmer"
 
+  depends_on arch: :arm64
   depends_on macos: :tahoe
 
   app "Moody Dimmer.app"

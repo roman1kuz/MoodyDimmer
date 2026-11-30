@@ -31,7 +31,7 @@ _**M**y **O**ccasionally **O**dd **D**immer **Y**ields **D**arkness, **I**f **M*
 
 ## Install
 
-Requires macOS 26 or later (developed and tested on macOS 27).
+Requires a Mac with Apple silicon and macOS 26 or later (developed and tested on macOS 27).
 
 **Homebrew** (recommended):
 
