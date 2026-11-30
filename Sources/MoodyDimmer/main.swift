@@ -18,7 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Localization.use(settings.language)
         overlays = OverlayController(settings: settings)
         menu = StatusMenu(settings: settings)
-        menu.onMenuWillOpen = { [weak self] in self?.tracker.ensureAttached() }
+        menu.onMenuWillOpen = { [weak self] in
+            self?.tracker.ensureAttached()
+            self?.updateShortcutAvailability()
+        }
 
         tracker.mode = settings.focusMode
         tracker.dimOtherScreens = !settings.dimActiveScreenOnly
@@ -99,13 +102,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Highlight Window Under Pointer only matters while the effect is on.
     private var peekActive: Bool { settings.highlightUnderPointer && settings.enabled }
 
-    /// Registers the saved shortcut, and tells the menu if it doesn't work (macOS's own shortcuts may have taken it
-    /// since it was recorded). The one place the shortcut is registered. While a new shortcut is being recorded
-    /// nothing is registered; the recorder calls this when it closes.
+    /// Registers the saved shortcut, and tells the menu if it doesn't work. The one place the shortcut is
+    /// registered. While a new shortcut is being recorded nothing is registered; the recorder calls this when it
+    /// closes.
     private func registerShortcut() {
         guard !recorder.isOpen else { return }
-        let registered = hotKey.register(settings.shortcut)
-        menu.shortcutUnavailable = !registered || settings.shortcut.map(HotKey.isTakenBySystem) == true
+        shortcutRegistered = hotKey.register(settings.shortcut)
+        updateShortcutAvailability()
+    }
+    private var shortcutRegistered = true
+
+    /// Tells the menu whether the saved shortcut works: it was registered, and none of macOS's own shortcuts uses
+    /// it. Those can be turned on or off in System Settings at any time, so this runs again when the menu opens.
+    private func updateShortcutAvailability() {
+        menu.shortcutUnavailable = !shortcutRegistered || settings.shortcut.map(HotKey.isTakenBySystem) == true
     }
 
     /// Shake to toggle was turned on or off: pointer moves are needed for it (see updatePointerMonitor).
