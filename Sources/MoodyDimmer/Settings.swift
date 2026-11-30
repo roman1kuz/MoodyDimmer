@@ -178,26 +178,37 @@ final class Settings {
 
     /// 0…1, 0 = off
     var dimStrength: Double {
-        get { d.double(forKey: Key.dim) }
+        get { number(Key.dim, in: 0...1) }
         set { d.set(newValue, forKey: Key.dim); onChange?(.strength) }
     }
 
     /// 0…1, 0 = off
     var blurStrength: Double {
-        get { d.double(forKey: Key.blur) }
+        get { number(Key.blur, in: 0...1) }
         set { d.set(newValue, forKey: Key.blur); onChange?(.strength) }
     }
 
     /// 0…1, 0 = off
     var grainStrength: Double {
-        get { d.double(forKey: Key.grain) }
+        get { number(Key.grain, in: 0...1) }
         set { d.set(newValue, forKey: Key.grain); onChange?(.strength) }
     }
 
     /// 0…400 ms, 0 = instant
     var animationMs: Double {
-        get { d.double(forKey: Key.animation) }
+        get { number(Key.animation, in: 0...400) }
         set { d.set(newValue, forKey: Key.animation); onChange?(.animation) }
+    }
+
+    /// A stored number, kept within its slider's range. Only a hand-edited preferences file has one outside it, or
+    /// no number at all (NaN: the default then); the menu turns these values into whole numbers for its labels,
+    /// which would crash every launch on one too large, infinite or NaN.
+    private func number(_ key: String, in range: ClosedRange<Double>) -> Double {
+        var value = d.double(forKey: key)
+        if value.isNaN {
+            value = d.volatileDomain(forName: UserDefaults.registrationDomain)[key] as? Double ?? range.lowerBound
+        }
+        return min(max(value, range.lowerBound), range.upperBound)
     }
 
     var menuBarIcon: MenuBarIconStyle {
@@ -215,5 +226,5 @@ final class Settings {
         set { d.set(newValue.rawValue, forKey: Key.language); onChange?(.language) }
     }
 
-    var animationDuration: TimeInterval { max(0, animationMs) / 1000 }
+    var animationDuration: TimeInterval { animationMs / 1000 }
 }
