@@ -39,6 +39,8 @@ struct Shortcut: Equatable {
         case kVK_Space: return "Space"
         case kVK_Return: return "↩"
         case kVK_Tab: return "⇥"
+        case kVK_Delete: return "⌫"
+        case kVK_ForwardDelete: return "⌦"
         case kVK_LeftArrow: return "←"
         case kVK_RightArrow: return "→"
         case kVK_UpArrow: return "↑"

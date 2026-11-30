@@ -52,8 +52,10 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
             stack.centerYAnchor.constraint(equalTo: p.contentView!.centerYAnchor, constant: -4),
         ])
 
+        // Only keys typed into the panel: another window of the app (an alert) keeps its own.
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
-            self?.handle(e)
+            guard let self, let panel = self.panel, panel.isKeyWindow else { return e }
+            self.handle(e)
             return nil
         }
         panel = p
@@ -63,10 +65,12 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
     }
 
     private func handle(_ event: NSEvent) {
+        // Delete removes the shortcut only on its own: with ⌘, ⌥ or ⌃ it's a shortcut to record (⌃⌥⌫).
+        let plain = event.modifierFlags.intersection([.command, .option, .control]).isEmpty
         switch Int(event.keyCode) {
-        case 53:                       // Esc
+        case 53:                                    // Esc
             close()
-        case 51, 117:                  // Delete, Forward Delete
+        case 51 where plain, 117 where plain:       // Delete, Forward Delete
             _ = onRecord?(nil)
             close()
         default:
