@@ -129,6 +129,8 @@ final class FocusTracker {
     private var appElement: AXUIElement?
     private var observedPID: pid_t?
     private var attachRetries = 0
+    /// Attach attempts in a row that found the app hung (see retryAttach).
+    private var attachTimeouts = 0
     private var workspaceTokens: [NSObjectProtocol] = []
     private var distributedTokens: [NSObjectProtocol] = []
     private var mouseMonitor: Any?
@@ -287,6 +289,7 @@ final class FocusTracker {
         // the old window dimming in a jump at the end (measured: 40–100 ms vs 170–220 ms to the reorder).
         if pid != observedPID || observer == nil {
             attachRetries = 0
+            attachTimeouts = 0
             attach(pid: pid)
         }
         refresh(force: false)
@@ -298,6 +301,7 @@ final class FocusTracker {
         guard running else { return }
         if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier, pid != ownPID {
             attachRetries = 0
+            attachTimeouts = 0
             attach(pid: pid)
         }
         refresh(force: true)
@@ -415,6 +419,16 @@ final class FocusTracker {
         [kAXUIElementDestroyedNotification, kAXWindowMovedNotification, kAXWindowResizedNotification]
     }
 
+    /// How long an AX request waits for the app to answer. AX calls block the calling (main) thread, and a hung app
+    /// never answers: each request then waits this long (measured: every one of them, separately).
+    private static let axTimeout: Float = 0.5
+
+    /// A request that failed after `axTimeout` waited for an app that isn't answering (hung), unlike one that
+    /// failed at once (an app still launching): further requests would wait just as long, so they're skipped.
+    private static func timedOut(_ err: AXError, since start: TimeInterval) -> Bool {
+        err == .cannotComplete && ProcessInfo.processInfo.systemUptime - start >= Double(axTimeout) / 2
+    }
+
     private func attach(pid: pid_t) {
         detach()
         observedPID = pid
@@ -428,7 +442,7 @@ final class FocusTracker {
             return
         }
         let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 0.5)  // a hung app must not block us
+        AXUIElementSetMessagingTimeout(app, Self.axTimeout)
         appElement = app
         let refcon = Unmanaged.passUnretained(self).toOpaque()
         let appNotifications = [
@@ -444,32 +458,53 @@ final class FocusTracker {
         ]
 
         var failed = false
+        var hung = false
         for n in appNotifications {
+            let start = ProcessInfo.processInfo.systemUptime
             let err = AXObserverAddNotification(obs, app, n as CFString, refcon)
             if err == .cannotComplete || err == .notImplemented && n == kAXFocusedWindowChangedNotification {
                 failed = true
+            }
+            if Self.timedOut(err, since: start) {
+                hung = true
+                break
             }
         }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(obs), .commonModes)
         observer = obs
 
         // Window close/move notifications arrive reliably only when subscribed on the window element itself.
-        var windows: CFTypeRef?
-        if AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windows) == .success,
-           let list = windows as? [AXUIElement] {
-            for w in list { observeWindow(w) }
+        if !hung {
+            var windows: CFTypeRef?
+            let start = ProcessInfo.processInfo.systemUptime
+            let err = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windows)
+            hung = Self.timedOut(err, since: start)
+            for w in windows as? [AXUIElement] ?? [] {
+                guard observeWindow(w) else {
+                    hung = true
+                    break
+                }
+            }
+            if hung { failed = true }
         }
 
-        // A just-launched app isn't ready to answer AX yet: try again later.
-        if failed { retryAttach(pid) }
+        // A just-launched app isn't ready to answer AX yet, a hung one doesn't answer: try again later.
+        if failed { retryAttach(pid, hung: hung) }
     }
 
-    private func retryAttach(_ pid: pid_t) {
-        // A launching app may start answering AX only after a few seconds.
+    /// A launching app may start answering AX only after a few seconds: it's asked again soon. A hung app may stay
+    /// hung for much longer, and each try costs one timeout on the main thread: it's asked again after 1 s, then
+    /// 2, 4 and 8 s apart (up to about 4 minutes), so it can't keep the menu and the effect waiting.
+    private func retryAttach(_ pid: pid_t, hung: Bool = false) {
         guard attachRetries < 32 else { return }
         attachRetries += 1
-        log.debug("AX attach failed for pid \(pid), retry \(self.attachRetries)")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+        attachTimeouts = hung ? attachTimeouts + 1 : 0
+        let delay = hung ? min(8, pow(2, Double(attachTimeouts - 1))) : 0.25
+        log.debug("""
+            AX attach failed for pid \(pid)\(hung ? " (not answering)" : "", privacy: .public), \
+            retry \(self.attachRetries) in \(delay) s
+            """)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.running,
                   NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
             self.attach(pid: pid)
@@ -477,15 +512,20 @@ final class FocusTracker {
         }
     }
 
-    fileprivate func observeWindow(_ element: AXUIElement) {
-        guard let obs = observer else { return }
+    /// Subscribes to a window's notifications. false when the app didn't answer (hung): the window isn't observed.
+    @discardableResult
+    fileprivate func observeWindow(_ element: AXUIElement) -> Bool {
+        guard let obs = observer else { return true }
         let refcon = Unmanaged.passUnretained(self).toOpaque()
         // Children don't inherit the app element's timeout: a hung app mustn't block us here either.
-        AXUIElementSetMessagingTimeout(element, 0.5)
+        AXUIElementSetMessagingTimeout(element, Self.axTimeout)
         for n in windowNotifications {
-            AXObserverAddNotification(obs, element, n as CFString, refcon)
+            let start = ProcessInfo.processInfo.systemUptime
+            let err = AXObserverAddNotification(obs, element, n as CFString, refcon)
+            if Self.timedOut(err, since: start) { return false }
         }
         if let id = Self.windowID(of: element) { windowIDs[element] = id }
+        return true
     }
 
     fileprivate func handle(notification: String, element: AXUIElement) {
@@ -533,7 +573,7 @@ final class FocusTracker {
         for attr in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
             var win: CFTypeRef?
             guard AXUIElementCopyAttributeValue(app, attr as CFString, &win) == .success, let win else { continue }
-            AXUIElementSetMessagingTimeout(win as! AXUIElement, 0.5)
+            AXUIElementSetMessagingTimeout(win as! AXUIElement, Self.axTimeout)
             var value: CFTypeRef?
             if AXUIElementCopyAttributeValue(win as! AXUIElement, "AXFullScreen" as CFString, &value) == .success,
                (value as? Bool) == true {
