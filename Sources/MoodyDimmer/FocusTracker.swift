@@ -155,8 +155,9 @@ final class FocusTracker {
     /// windows can come and go without any activation or AX event then, so WindowServer's window events trigger
     /// a refresh while this is set (and are ignored otherwise).
     private var followingTopWindow = false
-    /// The active app is launching and has no window yet. Its first window may show up before the app answers
-    /// AX (so no WindowCreated arrives): WindowServer's window events trigger a refresh meanwhile.
+    /// The active app is launching and has no window yet (or its first one hasn't settled: see launchWindowSettle).
+    /// Its first window may show up before the app answers AX (so no WindowCreated arrives): WindowServer's window
+    /// events trigger a refresh meanwhile.
     private var waitingForLaunchWindow = false
     /// Windows AX reported closed or minimized that WindowServer still lists while their close animation runs
     /// (about 0.2–0.3 s). Skipping them lets the effect move on right away, alongside the animation, instead of
@@ -364,6 +365,13 @@ final class FocusTracker {
         var target: FocusTarget?
         if let front, !front.isTerminated, !front.isHidden {
             target = buildTargets(pid: front.processIdentifier)
+            // A just-launched app's first window counts only once it has stayed a normal window for a moment (see
+            // launchWindowSettle). Meanwhile it lies above the overlay anyway, so it's bright already.
+            if let t = target, isLaunching(front), !launchWindowSettled(pid: front.processIdentifier, window: t.topID) {
+                waitingForLaunchWindow = true
+                peekWindowID = nil
+                return
+            }
             if target != nil { appsWithWindow.insert(front.processIdentifier) }
         }
         // The app was just launched and hasn't shown a window yet (heavy apps take seconds to open).
@@ -411,7 +419,8 @@ final class FocusTracker {
     private var appsWithWindow: Set<pid_t> = []
 
     private func isLaunching(_ app: NSRunningApplication) -> Bool {
-        guard !appsWithWindow.contains(app.processIdentifier), let launched = app.launchDate else { return false }
+        guard !appsWithWindow.contains(app.processIdentifier),
+              let launched = app.launchDate ?? Self.startDate(of: app.processIdentifier) else { return false }
         let remaining = launchGrace - Date().timeIntervalSince(launched)
         guard remaining > 0 else { return false }
         // One check at the end of the grace period, for an app that never opens a window.
@@ -423,6 +432,40 @@ final class FocusTracker {
             }
         }
         return true
+    }
+
+    /// When a process started. NSRunningApplication knows the launch date only of apps launched through
+    /// LaunchServices; a process another app spawns (a browser extension's native helper) has none.
+    private static func startDate(of pid: pid_t) -> Date? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        let t = info.kp_proc.p_un.__p_starttime
+        return Date(timeIntervalSince1970: Double(t.tv_sec) + Double(t.tv_usec) / 1_000_000)
+    }
+
+    /// How long a just-launched app's first window has to stay a normal window before it counts. Some helper apps
+    /// show their window at the normal level and raise it to the modal panel level a few frames later (a browser
+    /// extension's native dialogs, each one a new process: measured about 70 ms). Taken as the active window
+    /// meanwhile, it would dim the window it belongs over, which comes back bright as soon as the dialog leaves the
+    /// normal level.
+    private static let launchWindowSettle: TimeInterval = 0.15
+    /// The first window of a launching app, and when it was first seen.
+    private var launchWindow: (pid: pid_t, id: CGWindowID, since: TimeInterval)?
+
+    private func launchWindowSettled(pid: pid_t, window: CGWindowID) -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        if let w = launchWindow, w.pid == pid, w.id == window {
+            guard now - w.since >= Self.launchWindowSettle else { return false }  // its recheck is already on the way
+            launchWindow = nil
+            return true
+        }
+        launchWindow = (pid, window, now)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.launchWindowSettle + 0.01) { [weak self] in
+            self?.scheduleUpdate()
+        }
+        return false
     }
 
     // MARK: - AX
