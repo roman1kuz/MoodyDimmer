@@ -271,11 +271,7 @@ final class OverlayController {
     }
 
     /// Windows other than the target's bright ones lie above the overlay.
-    private func hasOtherWindowsAbove(_ t: FocusTarget) -> Bool {
-        guard let above = t.aboveOverlay else { return false }
-        let extra = above.subtracting(t.brightRegion).boundingBoxOfPath
-        return !extra.isNull && extra.width > 1 && extra.height > 1
-    }
+    private func hasOtherWindowsAbove(_ t: FocusTarget) -> Bool { t.otherWindowsAbove }
 
     private func hideAll(duration d: TimeInterval) {
         for s in screens { hide(s, duration: d) }

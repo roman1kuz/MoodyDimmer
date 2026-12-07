@@ -255,6 +255,9 @@ final class EffectView: NSView {
     /// Ends a running transition.
     func setMask(_ path: CGPath?) {
         cancelTransition()
+        // The same holes again (the active window moved: it's above the overlay, not cut out of it): setting the path
+        // anyway makes the layer redraw the mask and the blur behind it, which shows on the holes' edges.
+        if let path, layer?.mask === maskLayer, maskLayer.path == path { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if let path {

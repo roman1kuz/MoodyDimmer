@@ -42,6 +42,11 @@ struct FocusTarget: Equatable {
     /// Windows currently above our overlay, so bright whatever we thought (e.g. a just-launched app's window that
     /// appeared before we knew about it). nil when the overlay isn't on screen. Global Cocoa coordinates.
     let aboveOverlay: CGPath?
+    /// A window that this target doesn't keep bright lies between the top window and our overlay (e.g. a window that
+    /// appeared without its app becoming active): putting the overlay below the top window will dim it. Told by
+    /// window numbers: comparing aboveOverlay with brightRegion would see one where rounded corners of the bright
+    /// windows cross, as the path operations leave slivers there (up to about 12×12 pt).
+    let otherWindowsAbove: Bool
     /// The dimmed window the pointer rests on (Highlight Window Under Pointer): the effect moves below it, so it and
     /// every window above it are bright. peekRegion is its visible part (minus windows on top of it), global Cocoa
     /// coordinates: the pointer has to stay there.
@@ -819,9 +824,11 @@ final class FocusTracker {
 
         // Windows above our overlay (everything before it in the front-to-back list).
         var above: CGMutablePath? = CGMutablePath()
+        var aboveWindows: [CGWindowID] = []
         for w in windows {
             if w.owner == ownPID { break }
             guard let rect = w.rect else { continue }
+            aboveWindows.append(w.id)
             above?.addPath(CGPath(roundedRect: rect, cornerWidth: holeCornerRadius, cornerHeight: holeCornerRadius, transform: nil))
         }
         if !windows.contains(where: { $0.owner == ownPID }) {
@@ -852,11 +859,13 @@ final class FocusTracker {
             }
         }
         var allAbove: [CGRect] = []
+        var allAboveIDs: [CGWindowID] = []
         var overlaySeen = false
         var peekFound = false              // the highlighted window itself
         var peekLowest: CGWindowID?        // the lowest window of its group found so far: the overlay goes below it
         var peekParts: [(rect: CGRect, occluders: [CGRect])] = []
         var revealed: [CGRect] = []        // the group and everything above it: bright while it's highlighted
+        var revealedIDs: [CGWindowID] = []
         var peekCovered = false            // the overlay is still above the lowest one
         var peekOrderOK = false            // the overlay already sits right below the lowest one
         var peekOrderChecked = false
@@ -887,12 +896,14 @@ final class FocusTracker {
                 if w.id == peekWindowID { peekFound = true }
                 peekParts.append((rect, allAbove.filter { $0.intersects(rect) }))
                 revealed = allAbove + [rect]
+                revealedIDs = allAboveIDs + [w.id]
                 peekCovered = overlaySeen
                 peekLowest = w.id
                 peekOrderOK = false
                 peekOrderChecked = false
             }
             allAbove.append(rect)
+            allAboveIDs.append(w.id)
 
             guard topID != nil else {
                 // Everything above the app's top window is above the overlay anyway.
@@ -999,13 +1010,20 @@ final class FocusTracker {
                 bright = bright.union(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
             }
         }
+        let brightIDs = (mode == .app ? appWindowIDs : []) + tiled.map(\.id) + betweenIDs
+        // Windows between the top window and the overlay that aren't bright: moving the overlay below the top window
+        // dims them. (Windows above the top window stay above the overlay whatever happens.)
+        var brightSet = Set(brightIDs)
+        if peekID != nil { brightSet.formUnion(revealedIDs) }
+        let otherAbove = above != nil && aboveWindows.drop { $0 != topID }.dropFirst().contains { !brightSet.contains($0) }
         return FocusTarget(topID: topID, orderBelowID: peekID != nil ? peekLowest ?? topID : topID, holes: holes,
-                           brightIDs: (mode == .app ? appWindowIDs : []) + tiled.map(\.id) + betweenIDs,
+                           brightIDs: brightIDs,
                            fullscreenScreens: fullscreen,
                            activeScreen: activeScreen,
                            orderOK: (peekID != nil ? peekOrderOK : orderOK) || fullscreen.contains(where: screens.contains),
                            coveredByOverlay: peekID != nil ? peekCovered : overlayAbove, brightRegion: bright, activeRegion: active,
-                           aboveOverlay: above, peekID: peekID, peekRegion: peekRegion, signature: signature)
+                           aboveOverlay: above, otherWindowsAbove: otherAbove,
+                           peekID: peekID, peekRegion: peekRegion, signature: signature)
     }
 
     // MARK: - Tiled windows
