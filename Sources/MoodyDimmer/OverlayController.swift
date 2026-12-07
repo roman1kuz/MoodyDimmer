@@ -178,12 +178,14 @@ final class OverlayController {
 
     /// Puts the overlay right below the top window with the final mask, at once. The reorder comes first: while the
     /// overlay is still above the window (it was uncovering it), the final mask would dim the window for a moment.
+    /// An overlay that's already right below it isn't reordered: while a window is dragged this runs at every frame.
+    /// (An overlay that isn't on screen is never in place: it isn't in the window list the order was judged from.)
     private func place(_ s: ScreenOverlay, target t: FocusTarget) {
         let w = s.window
         s.transitioning = false
         s.latest = nil
         w.wantVisible = true
-        orderBelow(w, t.orderBelowID)
+        if !t.orderOK { orderBelow(w, t.orderBelowID) }
         w.effectView.setMask(maskPath(holes: t.holes, frame: w.frame))
         w.effectView.windowDidOrderIn()
     }
