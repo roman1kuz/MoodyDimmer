@@ -562,7 +562,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         headerRow.toggle.onToggle = { [weak self] on in self?.settings.enabled = on }
         let headerItem = NSMenuItem()
         headerItem.view = headerRow
+        // Shown only while the access is missing, and nothing else nags about it, so it stands out when the menu is
+        // open: a warning sign in the checkmark column and what's lost without it.
         permissionItem = item("Grant Accessibility Access…", #selector(openPermissions))
+        permissionItem.state = .on
+        permissionItem.onStateImage = Self.warningImage
+        permissionItem.subtitle = L("Without it, the effect only follows switches between apps.")
         // Settings that are often changed several at a time keep the menu open (see MenuRow).
         func check(_ title: String, _ action: @escaping (StatusMenu) -> Void) -> CheckRow {
             let row = CheckRow(title: L(title))
@@ -682,6 +687,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     private static let stateColumnSpacer = NSImage(size: NSSize(width: 12, height: 12))
+
+    /// The system warning sign, in its own colors (yellow with a black mark), sized like the checkmarks.
+    private static let warningImage = NSImage(systemSymbolName: "exclamationmark.triangle.fill",
+                                              accessibilityDescription: nil)?
+        .withSymbolConfiguration(.init(pointSize: 12, weight: .semibold).applying(.init(paletteColors: [.black, .systemYellow])))
 
     private func header(_ title: String) -> NSMenuItem {
         let item = NSMenuItem()

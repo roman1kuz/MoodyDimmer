@@ -1,6 +1,7 @@
 /* Menu */
 "Enabled" = "Включено";
 "Grant Accessibility Access…" = "Дать доступ Accessibility…";
+"Without it, the effect only follows switches between apps." = "Без него эффект следует только за переключением между приложениями.";
 "Keep Bright" = "Оставлять ярким";
 "Behavior" = "Поведение";
 "Active Window Only" = "Только активное окно";

@@ -1,6 +1,7 @@
 /* Menu */
 "Enabled" = "Activado";
 "Grant Accessibility Access…" = "Dar acceso de Accesibilidad…";
+"Without it, the effect only follows switches between apps." = "Sin él, el efecto solo sigue los cambios entre apps.";
 "Keep Bright" = "Mantener iluminado";
 "Behavior" = "Comportamiento";
 "Active Window Only" = "Solo la ventana activa";
