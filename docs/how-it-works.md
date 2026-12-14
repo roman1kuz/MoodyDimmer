@@ -57,8 +57,8 @@
 
 ## Effects
 
-- Blur is an `NSVisualEffectView`; its radius is set on the internal `CABackdropLayer`. It's fully hidden when
-  unused.
+- Blur is an `NSVisualEffectView`; its radius is set on the internal `CABackdropLayer`, and the material's tint and
+  saturation boost are turned off, so the blur is neutral. It's fully hidden when unused.
 - Dim is a black layer; grain is a noise tile generated once and tiled.
 
 ## Haptic feedback

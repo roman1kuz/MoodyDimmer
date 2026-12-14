@@ -62,8 +62,9 @@
 
 ## Efectos
 
-- El desenfoque es una `NSVisualEffectView`; su radio se ajusta en la `CABackdropLayer` interna. Se oculta por
-  completo cuando no se usa.
+- El desenfoque es una `NSVisualEffectView`; su radio se ajusta en la `CABackdropLayer` interna, y el tinte y el
+  aumento de saturación del material están desactivados, así que el desenfoque es neutro. Se oculta por completo
+  cuando no se usa.
 - Oscurecer es una capa negra; el grano es una textura de ruido generada una sola vez y repetida en mosaico.
 
 ## Respuesta háptica

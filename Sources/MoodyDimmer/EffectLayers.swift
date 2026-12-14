@@ -68,7 +68,11 @@ final class BlurView: NSVisualEffectView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         backdrop.setValue(r, forKeyPath: "filters.gaussianBlur.inputRadius")
-        // Neutral blur: hide the material's tint layers.
+        // Neutral blur: the material boosts saturation (1.8×), which would pull the background forward.
+        if Self.hasFilter(backdrop, "colorSaturate") {
+            backdrop.setValue(1.0, forKeyPath: "filters.colorSaturate.inputAmount")
+        }
+        // The material's tint layers are hidden too (dimming is done separately).
         for sibling in backdrop.superlayer?.sublayers ?? [] where sibling !== backdrop {
             sibling.isHidden = true
         }
@@ -97,8 +101,10 @@ final class BlurView: NSVisualEffectView {
         return nil
     }
 
-    private static func hasBlurFilter(_ layer: CALayer) -> Bool {
-        (layer.filters ?? []).contains { (($0 as AnyObject).value(forKey: "name") as? String) == "gaussianBlur" }
+    private static func hasBlurFilter(_ layer: CALayer) -> Bool { hasFilter(layer, "gaussianBlur") }
+
+    private static func hasFilter(_ layer: CALayer, _ name: String) -> Bool {
+        (layer.filters ?? []).contains { (($0 as AnyObject).value(forKey: "name") as? String) == name }
     }
 }
 
@@ -231,7 +237,7 @@ final class EffectView: NSView {
         }
         let radiusOK = blurView.setRadius(BlurView.radius(for: s), duration: appearing ? 0 : duration)
         // With a real radius the view is fully opaque (with a short ramp at the lowest values
-        // to avoid a saturation jump). Without it, the fallback: strength via alpha.
+        // to avoid a visible jump). Without it, the fallback: strength via alpha.
         blurUsesFallback = !radiusOK
         let alpha = radiusOK ? CGFloat(min(1, s / 0.08)) : CGFloat(sqrt(s))
         if blurView.alphaValue != alpha {
