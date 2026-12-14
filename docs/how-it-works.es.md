@@ -33,8 +33,8 @@
 ## Seguimiento del foco
 
 - Todo funciona por eventos: notificaciones de `NSWorkspace`, un `AXObserver` sobre la app activa y las
-  notificaciones de ventanas de WindowServer. Sin temporizadores de sondeo. Cuánto cuesta:
-  [performance.es.md](performance.es.md).
+  notificaciones de ventanas de WindowServer. Sin temporizadores de sondeo (solo como reserva si faltan esas
+  notificaciones). Cuánto cuesta: [performance.es.md](performance.es.md).
 - El cierre de una ventana se detecta al instante mediante Accesibilidad, así que el efecto pasa a la siguiente
   ventana durante la animación de cierre, no después.
 - Cuando la app activa no tiene ventanas, sigue iluminada la ventana superior de la pantalla. Cuando una app recién

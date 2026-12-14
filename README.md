@@ -77,6 +77,16 @@ Everything stays on your Mac:
 The app goes online only when you choose *Check for Updates…*: it asks GitHub for the latest version number and
 downloads nothing.
 
+The blur isn't a privacy screen: with *Hide in Screenshots* on (the default), screen sharing and recordings show your
+windows without the effect.
+
+## Uninstall
+
+1. Turn off *Launch at Login* if you turned it on, and choose *Quit* in the menu.
+2. Move Moody Dimmer from Applications to the Trash. Installed with Homebrew:
+   `brew uninstall --cask --zap moody-dimmer` (`--zap` also removes the settings).
+3. In System Settings → Privacy & Security → Accessibility, remove Moody Dimmer from the list.
+
 ## Build from source
 
 Needs the Xcode Command Line Tools (`xcode-select --install`). A build you make yourself opens without the warning.

@@ -20,7 +20,9 @@ they're approximate.
 
 - No timers and no polling: the app reacts to events (app and window changes reported by macOS, mouse clicks, the
   keyboard shortcut) and does nothing in between. Bursts of events, such as dragging a window, are merged into one
-  update.
+  update. The one exception is a fallback: if a macOS version stops delivering WindowServer's window notifications
+  (private, but present in macOS 26 and 27), the app checks the window list 5 times a second while the effect is on,
+  to notice Mission Control, Show Desktop and the screenshot interface.
 - Pointer moves are received only while *Shake Pointer to Toggle* or *Highlight Window Under Pointer* is on, and each
   costs a few comparisons. With both off, the app gets no pointer moves at all.
 - The effect is made of static Core Animation layers that WindowServer composites. Nothing animates while idle, and

@@ -20,7 +20,10 @@ son aproximadas.
 
 - Sin temporizadores ni sondeo: la app reacciona a eventos (cambios de app y de ventana que avisa macOS, clics del
   ratón, el atajo de teclado) y entre medias no hace nada. Las ráfagas de eventos, como al arrastrar una ventana, se
-  agrupan en una sola actualización.
+  agrupan en una sola actualización. La única excepción es un modo de reserva: si alguna versión de macOS deja de
+  enviar las notificaciones de ventanas de WindowServer (privadas, pero presentes en macOS 26 y 27), mientras el
+  efecto está activado la app revisa la lista de ventanas 5 veces por segundo para notar Mission Control, Mostrar
+  escritorio y la interfaz de captura de pantalla.
 - Los movimientos del puntero solo llegan mientras *Agitar el puntero para alternar* o *Iluminar la ventana bajo el
   puntero* están activados, y cada uno cuesta un par de comparaciones. Con ambos desactivados, a la app no le llega
   ningún movimiento del puntero.

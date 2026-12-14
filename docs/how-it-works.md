@@ -30,7 +30,8 @@
 ## Tracking focus
 
 - Everything is event-driven: `NSWorkspace` notifications, an `AXObserver` on the active app, and WindowServer's
-  window notifications. No polling timers. What it costs: [performance.md](performance.md).
+  window notifications. No polling timers (only as a fallback if those notifications are missing). What it costs:
+  [performance.md](performance.md).
 - A window being closed is noticed through Accessibility right away, so the effect moves on during the window's
   close animation rather than after it.
 - When the active app has no windows, the top window on screen stays bright; when a just-launched app shows its first

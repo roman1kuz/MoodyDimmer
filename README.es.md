@@ -80,6 +80,16 @@ Todo se queda en tu Mac:
 La app solo se conecta a la red cuando eliges *Buscar actualizaciones…*: pregunta a GitHub por el número de la última
 versión y no descarga nada.
 
+El desenfoque no protege la privacidad: con *Ocultar en capturas de pantalla* activado (lo predeterminado), al compartir
+o grabar la pantalla tus ventanas se ven sin el efecto.
+
+## Desinstalar
+
+1. Desactiva *Abrir al iniciar sesión* si lo activaste y elige *Salir* en el menú.
+2. Mueve Moody Dimmer de Aplicaciones a la Papelera. Si lo instalaste con Homebrew:
+   `brew uninstall --cask --zap moody-dimmer` (`--zap` también borra los ajustes).
+3. En Ajustes del Sistema → Privacidad y seguridad → Accesibilidad, quita Moody Dimmer de la lista.
+
 ## Compilar desde el código
 
 Necesita las Command Line Tools de Xcode (`xcode-select --install`). Una compilación propia se abre sin el aviso.
