@@ -60,8 +60,20 @@ enum UpdateChecker {
             guard let data, let payload = try? JSONDecoder().decode(Payload.self, from: data) else {
                 return completion(.failure(CheckError.badData))
             }
-            completion(.success(Release(version: normalized(payload.tag_name), page: payload.html_url)))
+            let page = releasePage(payload.html_url, repository: repository)
+            completion(.success(Release(version: normalized(payload.tag_name), page: page)))
         }.resume()
+    }
+
+    /// The release page from GitHub's answer if it's one of this project's pages on github.com, otherwise the
+    /// latest release page: the Download button only ever opens the project's own site.
+    static func releasePage(_ url: URL, repository: String) -> URL {
+        let path = url.path(percentEncoded: false).lowercased()
+        if url.scheme == "https", url.host(percentEncoded: false)?.lowercased() == "github.com",
+           path.hasPrefix("/\(repository.lowercased())/") {
+            return url
+        }
+        return URL(string: "https://github.com/\(repository)/releases/latest")!
     }
 
     /// "v1.2.0" → "1.2.0".
