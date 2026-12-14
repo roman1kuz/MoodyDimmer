@@ -125,9 +125,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Pointer moves are needed for shake to toggle (even while the effect is off, to turn it back on) and for
-    /// Highlight Window Under Pointer; with neither, the app gets no pointer moves at all.
+    /// Highlight Window Under Pointer; with neither, the app gets no pointer moves at all. The highlight alone needs
+    /// only a few positions a second; the shake needs every move.
     private func updatePointerMonitor() {
         if !peekActive { peek.reset() }
+        pointer.sampled = !settings.shakeToToggle
         if settings.shakeToToggle || peekActive { pointer.start() } else { pointer.stop() }
     }
 

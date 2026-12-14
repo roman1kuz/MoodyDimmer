@@ -24,7 +24,9 @@ they're approximate.
   (private, but present in macOS 26 and 27), the app checks the window list 5 times a second while the effect is on,
   to notice Mission Control, Show Desktop and the screenshot interface.
 - Pointer moves are received only while *Shake Pointer to Toggle* or *Highlight Window Under Pointer* is on, and each
-  costs a few comparisons. With both off, the app gets no pointer moves at all.
+  costs a few comparisons. With both off, the app gets no pointer moves at all. With only the highlight on, the
+  pointer is read 20 times a second while it moves instead of at every move (up to 120 a second), which costs less
+  than half as much.
 - The effect is made of static Core Animation layers that WindowServer composites. Nothing animates while idle, and
   the grain texture is generated once.
 

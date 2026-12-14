@@ -26,7 +26,8 @@ son aproximadas.
   escritorio y la interfaz de captura de pantalla.
 - Los movimientos del puntero solo llegan mientras *Agitar el puntero para alternar* o *Iluminar la ventana bajo el
   puntero* están activados, y cada uno cuesta un par de comparaciones. Con ambos desactivados, a la app no le llega
-  ningún movimiento del puntero.
+  ningún movimiento del puntero. Con solo la iluminación activada, mientras el puntero se mueve su posición se lee 20
+  veces por segundo en vez de en cada movimiento (hasta 120 por segundo), lo que cuesta menos de la mitad.
 - El efecto son capas estáticas de Core Animation que compone WindowServer. En reposo no se anima nada, y la textura
   del grano se genera una sola vez.
 
