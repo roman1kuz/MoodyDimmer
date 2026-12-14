@@ -541,7 +541,7 @@ final class FocusTracker {
             let start = ProcessInfo.processInfo.systemUptime
             let err = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windows)
             hung = Self.timedOut(err, since: start)
-            for w in windows as? [AXUIElement] ?? [] {
+            for w in Self.axElements(windows) {
                 guard observeWindow(w) else {
                     hung = true
                     break
@@ -633,16 +633,37 @@ final class FocusTracker {
     private func isFrontWindowFullScreen(pid: pid_t) -> Bool {
         guard let app = appElement, observedPID == pid else { return false }
         for attr in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
-            var win: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(app, attr as CFString, &win) == .success, let win else { continue }
-            AXUIElementSetMessagingTimeout(win as! AXUIElement, Self.axTimeout)
             var value: CFTypeRef?
-            if AXUIElementCopyAttributeValue(win as! AXUIElement, "AXFullScreen" as CFString, &value) == .success,
+            guard AXUIElementCopyAttributeValue(app, attr as CFString, &value) == .success,
+                  let win = Self.axElement(value) else { continue }
+            AXUIElementSetMessagingTimeout(win, Self.axTimeout)
+            if AXUIElementCopyAttributeValue(win, "AXFullScreen" as CFString, &value) == .success,
                (value as? Bool) == true {
                 return true
             }
         }
         return false
+    }
+
+    // MARK: - Checked AX values
+
+    /// An attribute's value as an element, if it is one. An app answers AX requests itself and may return any type
+    /// for any attribute, and Swift's casts don't check CoreFoundation types (`as?` to them always succeeds), so
+    /// the type ID is compared instead.
+    private static func axElement(_ value: CFTypeRef?) -> AXUIElement? {
+        guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return unsafeDowncast(value, to: AXUIElement.self)
+    }
+
+    /// The elements of an array attribute; anything else in it is skipped.
+    private static func axElements(_ value: CFTypeRef?) -> [AXUIElement] {
+        guard let value, CFGetTypeID(value) == CFArrayGetTypeID() else { return [] }
+        return (value as! [AnyObject]).compactMap(axElement)
+    }
+
+    private static func axValue(_ value: CFTypeRef?) -> AXValue? {
+        guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        return unsafeDowncast(value, to: AXValue.self)
     }
 
     // MARK: - Window list
@@ -702,11 +723,12 @@ final class FocusTracker {
             var value: CFTypeRef?
             return AXUIElementCopyAttributeValue(e, name as CFString, &value) == .success ? value : nil
         }
-        func children(_ e: AXUIElement) -> [AXUIElement] { attribute(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+        func children(_ e: AXUIElement) -> [AXUIElement] { Self.axElements(attribute(e, kAXChildrenAttribute)) }
         func frame(_ e: AXUIElement) -> CGRect? {
             var pos = CGPoint.zero, size = CGSize.zero
-            guard let p = attribute(e, kAXPositionAttribute), let s = attribute(e, kAXSizeAttribute),
-                  AXValueGetValue(p as! AXValue, .cgPoint, &pos), AXValueGetValue(s as! AXValue, .cgSize, &size)
+            guard let p = Self.axValue(attribute(e, kAXPositionAttribute)),
+                  let s = Self.axValue(attribute(e, kAXSizeAttribute)),
+                  AXValueGetValue(p, .cgPoint, &pos), AXValueGetValue(s, .cgSize, &size)
             else { return nil }
             return CGRect(origin: pos, size: size)
         }
