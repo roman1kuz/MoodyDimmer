@@ -507,6 +507,8 @@ final class FocusTracker {
         AXUIElementSetMessagingTimeout(app, Self.axTimeout)
         appElement = app
         let refcon = Unmanaged.passUnretained(self).toOpaque()
+        // Moves and resizes come from the windows' own subscriptions (observeWindow): with the app's as well, each one
+        // would arrive, and refresh the target, twice.
         let appNotifications = [
             kAXFocusedWindowChangedNotification,
             kAXMainWindowChangedNotification,
@@ -515,8 +517,6 @@ final class FocusTracker {
             kAXWindowDeminiaturizedNotification,
             kAXApplicationHiddenNotification,
             kAXApplicationShownNotification,
-            kAXWindowMovedNotification,
-            kAXWindowResizedNotification,
         ]
 
         var failed = false
@@ -610,6 +610,8 @@ final class FocusTracker {
         case kAXApplicationHiddenNotification, kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification:
             // AX reports a window close or switch (Cmd+`) before WindowServer updates the window order:
             // the list is still stale right away, so recheck later too.
+            // A window that wasn't listed when AX was attached (e.g. it was on another Space) is observed from now on.
+            if windowIDs[element] == nil, Self.windowID(of: element) != nil { observeWindow(element) }
             scheduleUpdate()
             refreshSoon()
         default:
