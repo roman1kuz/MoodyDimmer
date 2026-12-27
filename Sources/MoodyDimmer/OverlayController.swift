@@ -75,13 +75,13 @@ final class OverlayController {
 
     /// Shows the current target, or nothing while the effect is off or suspended. Everything that shows the
     /// overlays goes through here, so a rebuild (Dim Menu Bar, a display change) can't bring back an effect
-    /// that's turned off.
-    private func apply(duration d: TimeInterval) {
+    /// that's turned off. `replay`: the target was shown before and only the displays that get it changed (see show).
+    private func apply(duration d: TimeInterval, replay: Bool = false) {
         guard settings.enabled, !suspended, let target else {
             hideAll(duration: d)  // off, suspended, no windows on screen, or the desktop is active
             return
         }
-        show(target, duration: d)
+        show(target, duration: d, replay: replay)
     }
 
     /// Effect strength or kind changed.
@@ -123,7 +123,7 @@ final class OverlayController {
     func setDragScreen(_ screen: CGRect?) {
         guard screen != dragScreen else { return }
         dragScreen = screen
-        update(target: target)
+        apply(duration: settings.animationDuration, replay: true)
     }
 
     func setEnabled(_ on: Bool) {
@@ -133,7 +133,10 @@ final class OverlayController {
     // MARK: - Ordering
 
     /// Each display has its own target (its own top window), and its overlay sits right below that window.
-    private func show(_ target: FocusTarget, duration d: TimeInterval) {
+    /// With `replay`, overlays that already show the target are left alone: what it says about the windows above
+    /// them (otherWindowsAbove) was true when it was built, and acting on it again would replay the change to its
+    /// top window, flashing the window that was active before.
+    private func show(_ target: FocusTarget, duration d: TimeInterval, replay: Bool = false) {
         for s in screens {
             let w = s.window
             // No effect on this display: no window on it, Dim Active Display Only, or a drag over it.
@@ -146,6 +149,7 @@ final class OverlayController {
                 hide(s, duration: 0)
                 continue
             }
+            if replay, w.wantVisible, w.isVisible, s.topID == t.topID, s.peekID == t.peekID { continue }
             if !w.wantVisible || s.topID == nil {
                 // Appearing: the whole overlay fades in.
                 log.debug("overlay: appear below \(t.orderBelowID)")
@@ -179,13 +183,14 @@ final class OverlayController {
     /// Puts the overlay right below the top window with the final mask, at once. The reorder comes first: while the
     /// overlay is still above the window (it was uncovering it), the final mask would dim the window for a moment.
     /// An overlay that's already right below it isn't reordered: while a window is dragged this runs at every frame.
-    /// (An overlay that isn't on screen is never in place: it isn't in the window list the order was judged from.)
+    /// One that isn't on screen is always ordered in, whatever orderOK says: that was judged when the target was
+    /// built, and the overlay may have been hidden or replaced since (or its closed predecessor was still listed).
     private func place(_ s: ScreenOverlay, target t: FocusTarget) {
         let w = s.window
         s.transitioning = false
         s.latest = nil
         w.wantVisible = true
-        if !t.orderOK { orderBelow(w, t.orderBelowID) }
+        if !t.orderOK || !w.isVisible { orderBelow(w, t.orderBelowID) }
         w.effectView.setMask(maskPath(holes: t.holes, frame: w.frame))
         w.effectView.windowDidOrderIn()
     }
