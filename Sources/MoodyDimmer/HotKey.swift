@@ -45,10 +45,27 @@ struct Shortcut: Equatable {
         case kVK_RightArrow: return "→"
         case kVK_UpArrow: return "↑"
         case kVK_DownArrow: return "↓"
+        case kVK_Home: return "↖"
+        case kVK_End: return "↘"
+        case kVK_PageUp: return "⇞"
+        case kVK_PageDown: return "⇟"
+        case kVK_ANSI_KeypadEnter: return "⌤"
+        case kVK_ANSI_KeypadClear: return "⌧"
+        case kVK_Help: return "Help"
         default: break
         }
         if let f = functionKeyNames[Int(event.keyCode)] { return f }
-        return latinName(keyCode: event.keyCode) ?? (event.charactersIgnoringModifiers ?? "").uppercased()
+        // The remaining keys without a visible character give a control or private use one: no name, so the shortcut
+        // isn't taken rather than shown without its key.
+        let name = latinName(keyCode: event.keyCode) ?? (event.charactersIgnoringModifiers ?? "").uppercased()
+        return name.unicodeScalars.allSatisfy(isVisible) ? name : ""
+    }
+
+    private static func isVisible(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.properties.generalCategory {
+        case .control, .format, .privateUse, .unassigned: false
+        default: true
+        }
     }
 
     private static func isFunctionKey(_ keyCode: UInt16) -> Bool { functionKeyNames[Int(keyCode)] != nil }
@@ -56,6 +73,8 @@ struct Shortcut: Equatable {
     private static let functionKeyNames: [Int: String] = [
         kVK_F1: "F1", kVK_F2: "F2", kVK_F3: "F3", kVK_F4: "F4", kVK_F5: "F5", kVK_F6: "F6",
         kVK_F7: "F7", kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10", kVK_F11: "F11", kVK_F12: "F12",
+        kVK_F13: "F13", kVK_F14: "F14", kVK_F15: "F15", kVK_F16: "F16", kVK_F17: "F17", kVK_F18: "F18",
+        kVK_F19: "F19", kVK_F20: "F20",
     ]
 
     /// The key's label in an ASCII-capable layout, so ⌃⌥⌘D shows as "D" even with a Cyrillic layout active.
