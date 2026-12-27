@@ -375,8 +375,11 @@ final class FocusTracker {
         // There may be no active app at all (an app quit and focus went nowhere),
         // or it is already terminating: that means "no active window".
         var target: FocusTarget?
+        // Read once: without an active window the target is looked for twice.
+        let screens = NSScreen.screens.map(\.frame)
+        let windows = normalWindows(screens: screens)
         if let front, !front.isTerminated, !front.isHidden {
-            target = buildTargets(pid: front.processIdentifier)
+            target = buildTargets(pid: front.processIdentifier, windows: windows, screens: screens)
             // A just-launched app's first window counts only once it has stayed a normal window for a moment (see
             // launchWindowSettle). Meanwhile it lies above the overlay anyway, so it's bright already.
             if let t = target, isLaunching(front), !launchWindowSettled(pid: front.processIdentifier, window: t.topID) {
@@ -403,7 +406,7 @@ final class FocusTracker {
         followingTopWindow = false
         if target == nil, !isDesktop(front) || finderWindowClosed {
             followingTopWindow = true
-            if let pid = topWindowOwner() { target = buildTargets(pid: pid) }
+            if let pid = topWindowOwner(in: windows) { target = buildTargets(pid: pid, windows: windows, screens: screens) }
         }
         // orderOK == false: the window is there but the overlay isn't right below it (the window rose after
         // we placed the overlay, or something got in between): reorder even if the target "didn't change".
@@ -800,8 +803,8 @@ final class FocusTracker {
     }
 
     /// Owner of the top normal window on screen.
-    private func topWindowOwner() -> pid_t? {
-        normalWindows(screens: NSScreen.screens.map(\.frame))?.first { $0.owner != ownPID && $0.rect != nil }?.owner
+    private func topWindowOwner(in windows: [ListedWindow]) -> pid_t? {
+        windows.first { $0.owner != ownPID && $0.rect != nil }?.owner
     }
 
     /// A normal window (layer 0) from the window list.
@@ -814,9 +817,9 @@ final class FocusTracker {
     }
 
     /// The normal windows on screen, front to back.
-    private func normalWindows(screens: [CGRect]) -> [ListedWindow]? {
+    private func normalWindows(screens: [CGRect]) -> [ListedWindow] {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[String: Any]] else { return nil }
+                as? [[String: Any]] else { return [] }
         let primaryHeight = screens.first?.height ?? 0
         return list.compactMap { w in
             guard (w[kCGWindowLayer as String] as? Int) == 0, let owner = w[kCGWindowOwnerPID as String] as? pid_t
@@ -855,10 +858,9 @@ final class FocusTracker {
     }
 
     /// The target for the app's top window and, with several displays, the targets of the other displays.
-    private func buildTargets(pid: pid_t) -> FocusTarget? {
-        let screens = NSScreen.screens.map(\.frame)
-        guard let windows = normalWindows(screens: screens),
-              let top = windows.first(where: { $0.owner == pid && $0.owner != ownPID && $0.rect != nil }) else { return nil }
+    private func buildTargets(pid: pid_t, windows: [ListedWindow], screens: [CGRect]) -> FocusTarget? {
+        guard let top = windows.first(where: { $0.owner == pid && $0.owner != ownPID && $0.rect != nil })
+        else { return nil }
         // With one display, everything is on it.
         let active = screens.count > 1 ? Self.screen(holding: top.rect!, in: screens) : nil
         guard var target = buildTarget(pid: pid, windows: windows, screens: screens, within: active) else { return nil }
