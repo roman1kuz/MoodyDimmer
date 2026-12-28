@@ -652,8 +652,12 @@ final class FocusTracker {
 
     /// Subscribes to a window's notifications.
     private func observeWindow(_ element: AXUIElement) {
-        axSteps += steps(observing: element)
-        runAXSteps()
+        // Several events in a row can name a window whose steps are still waiting.
+        let queued = axSteps.contains { if case .identify(let window) = $0 { window == element } else { false } }
+        if !queued { axSteps += steps(observing: element) }
+        // During the pause between two goes the steps wait for the next one. While a hung app is left alone, an event
+        // from it means that it may be answering again.
+        if axStepsWork == nil || attachTimeouts > 0 { runAXSteps() }
     }
 
     private func steps(observing window: AXUIElement) -> [AXStep] {
