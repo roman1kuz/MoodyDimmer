@@ -142,7 +142,10 @@ final class FocusTracker {
     private var attachRetry: DispatchWorkItem?
     /// The requests still to make to the observed app (see runAXSteps).
     private var axSteps: [AXStep] = []
-    private var axStepsScheduled = false
+    /// The next go at `axSteps`, if one is due. Detaching drops it.
+    private var axStepsWork: DispatchWorkItem?
+    /// Every request of attaching to the observed app went through: the ones made since are for single windows.
+    private var attached = false
     /// The app wasn't ready to take one of its subscriptions: attach again once the steps are done.
     private var attachFailed = false
     private var workspaceTokens: [NSObjectProtocol] = []
@@ -558,16 +561,12 @@ final class FocusTracker {
         while !axSteps.isEmpty {
             let start = ProcessInfo.processInfo.systemUptime
             guard start < deadline else {
-                guard !axStepsScheduled else { return }
-                axStepsScheduled = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + Self.axPause) { [weak self] in
-                    self?.axStepsScheduled = false
-                    self?.runAXSteps()
-                }
+                if axStepsWork == nil { continueAXSteps(after: Self.axPause) }
                 return
             }
             var err = AXError.success
-            switch axSteps.removeFirst() {
+            let step = axSteps.removeFirst()
+            switch step {
             case .subscribe(let element, let n):
                 err = AXObserverAddNotification(obs, element, n as CFString, refcon)
                 if element == appElement,
@@ -583,6 +582,19 @@ final class FocusTracker {
             }
             // The app is hung: every further request would wait for the timeout too.
             if Self.timedOut(err, since: start) {
+                // Only a window is missing: the subscriptions made so far still work, and attaching again would drop
+                // them for as long as the app stays hung. Go on from here later (see retryAttach for the delays).
+                if attached {
+                    guard attachRetries < Self.maxRetries else {
+                        axSteps = []
+                        return
+                    }
+                    attachRetries += 1
+                    attachTimeouts += 1
+                    axSteps.insert(step, at: 0)
+                    continueAXSteps(after: Self.hungDelay(timeouts: attachTimeouts))
+                    return
+                }
                 axSteps = []
                 retryAttach(pid, hung: true)
                 return
@@ -592,17 +604,37 @@ final class FocusTracker {
         if attachFailed {
             attachFailed = false
             retryAttach(pid)
+            return
         }
+        attached = true
+        attachRetries = 0
+        attachTimeouts = 0
     }
+
+    private func continueAXSteps(after delay: TimeInterval) {
+        axStepsWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.axStepsWork = nil
+            self?.runAXSteps()
+        }
+        axStepsWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// Tries in a row before giving up on an app that isn't ready or is hung.
+    private static let maxRetries = 32
+
+    /// How long to leave a hung app alone after so many timeouts in a row.
+    private static func hungDelay(timeouts: Int) -> TimeInterval { min(8, pow(2, Double(timeouts - 1))) }
 
     /// A launching app may start answering AX only after a few seconds: it's asked again soon. A hung app may stay
     /// hung for much longer, and each try costs one timeout on the main thread: it's asked again after 1 s, then
     /// 2, 4 and 8 s apart (up to about 4 minutes), so it can't keep the menu and the effect waiting.
     private func retryAttach(_ pid: pid_t, hung: Bool = false) {
-        guard attachRetries < 32 else { return }
+        guard attachRetries < Self.maxRetries else { return }
         attachRetries += 1
         attachTimeouts = hung ? attachTimeouts + 1 : 0
-        let delay = hung ? min(8, pow(2, Double(attachTimeouts - 1))) : 0.25
+        let delay = hung ? Self.hungDelay(timeouts: attachTimeouts) : 0.25
         log.debug("""
             AX attach failed for pid \(pid)\(hung ? " (not answering)" : "", privacy: .public), \
             retry \(self.attachRetries) in \(delay) s
@@ -631,6 +663,9 @@ final class FocusTracker {
     }
 
     fileprivate func handle(notification: String, element: AXUIElement) {
+        // The element comes with the system's own, longer timeout: an app that hangs right after an event mustn't
+        // block us for that long when the element is asked for its window number.
+        AXUIElementSetMessagingTimeout(element, Self.axTimeout)
         switch notification {
         case kAXWindowCreatedNotification:
             observeWindow(element)
@@ -651,7 +686,9 @@ final class FocusTracker {
             // AX reports a window close or switch (Cmd+`) before WindowServer updates the window order:
             // the list is still stale right away, so recheck later too.
             // A window that wasn't listed when AX was attached (e.g. it was on another Space) is observed from now on.
-            if windowIDs[element] == nil, Self.windowID(of: element) != nil { observeWindow(element) }
+            // (An app that was hidden sends itself, not a window.)
+            if notification != kAXApplicationHiddenNotification, windowIDs[element] == nil,
+               Self.windowID(of: element) != nil { observeWindow(element) }
             scheduleUpdate()
             refreshSoon()
         default:
@@ -668,6 +705,9 @@ final class FocusTracker {
         appElement = nil
         windowIDs.removeAll()
         axSteps = []
+        axStepsWork?.cancel()
+        axStepsWork = nil
+        attached = false
         attachFailed = false
         attachRetry?.cancel()
         attachRetry = nil
