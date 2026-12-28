@@ -1,7 +1,7 @@
-// Generates the app icon. The app ships the dark theme of the `current` variant; every variant can also
-// be drawn in a light theme for comparison.
+// Generates the app icon. The app ships the `indigo` variant with a look of its own for the light, dark, clear and
+// tinted icon styles; the other variants are kept for comparison.
 //
-//   swift scripts/make-icon.swift "$PWD"                   write the icon resources (the `current` variant and theme)
+//   swift scripts/make-icon.swift "$PWD"                   write the icon resources
 //   swift scripts/make-icon.swift "$PWD" --preview <dir>   512 px PNGs of every variant in both themes
 //
 // Output (in Resources/):
@@ -12,16 +12,17 @@
 // Previews of all variants are kept in Design/AppIcon (regenerate with --preview Design/AppIcon).
 //
 // Variants:
+//   indigo   the shipped one: a white active window over a muted, blurred one on lilac to indigo, with soft shadows
 //   cascade  a background window behind the active one, under one veil (matches the menu bar icon)
 //   veil     the active window centered, background windows symmetric under one veil
 //   dimmer   a dimmer knob: a scale from dim to bright around it, the bright window on its face
 
 import AppKit
 import CoreGraphics
+import CoreImage
 
-let variants = ["cascade", "veil", "dimmer"]
+let variants = ["indigo", "cascade", "veil", "dimmer"]
 let themes = ["light", "dark"]
-let current = (variant: "cascade", theme: "dark")
 
 let S: CGFloat = 1024
 let cs = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -77,7 +78,7 @@ var T = darkTheme
 
 // macOS icon grid: an 824×824 squircle with a 100 px inset.
 let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
-var tilePath = roundedRect(tile, 185)
+let tilePath = roundedRect(tile, 185)
 let center = CGPoint(x: tile.midX, y: tile.midY)
 
 // MARK: - Shared pieces
@@ -191,6 +192,67 @@ func drawBrightWindow(_ ctx: CGContext, _ r: CGRect, radius: CGFloat) {
     ctx.setFillColor(color(0xC8C0B0)); ctx.fillPath()
 }
 
+// MARK: - Shipped icon
+
+/// Colors of the shipped icon in one appearance.
+struct IndigoColors {
+    var top: UInt32, bottom: UInt32   // background gradient
+    var back: UInt32, front: UInt32   // windows
+    var dots: UInt32, backDots: UInt32
+    var shadow: UInt32
+}
+let indigoLight = IndigoColors(top: 0xC9A2FF, bottom: 0x7255FE, back: 0xC3ABFF, front: 0xFFFFFF, dots: 0x5B34DE,
+                               backDots: 0x8157FB, shadow: 0x281559)
+let indigoDark = IndigoColors(top: 0x7D5ABF, bottom: 0x2D1F70, back: 0x9C84DA, front: 0xFFFFFF, dots: 0x3D2F8D,
+                              backDots: 0x5B3FA8, shadow: 0x0B0624)
+
+// Geometry on the tile, shared by the flat drawing and the layers of the Icon Composer icon.
+let indigoBack = CGRect(x: 208, y: 406, width: 486, height: 364)
+let indigoFront = CGRect(x: 330, y: 254, width: 486, height: 364)
+let indigoRadius: CGFloat = 66
+func titleDots(_ window: CGRect) -> [CGRect] {
+    (0..<3).map { rect(center: CGPoint(x: window.minX + 74 + CGFloat($0) * 62, y: window.maxY - 72), 42, 42) }
+}
+let indigoShadow = (dy: CGFloat(-24), blur: CGFloat(46), back: CGFloat(0.62), front: CGFloat(0.85))
+
+/// The back window is out of focus, as the app blurs inactive windows.
+let indigoBlur: CGFloat = 4
+
+/// Rounded rectangles in one color, blurred.
+func blurred(_ shapes: [CGRect], radius: CGFloat, _ fill: UInt32, sigma: CGFloat) -> CGImage {
+    let ctx = newContext(), canvas = CGRect(x: 0, y: 0, width: S, height: S)
+    for r in shapes { ctx.addPath(roundedRect(r, radius)) }
+    ctx.setFillColor(color(fill)); ctx.fillPath()
+    let image = CIImage(cgImage: ctx.makeImage()!).applyingGaussianBlur(sigma: Double(sigma)).cropped(to: canvas)
+    return CIContext(options: [.workingColorSpace: NSNull()]).createCGImage(image, from: canvas)!
+}
+
+/// The shadow of a window alone: the window casting it is drawn outside the canvas.
+func drawShadow(_ ctx: CGContext, of window: CGRect, radius: CGFloat, _ fill: UInt32, opacity: CGFloat, scale: CGFloat = 1) {
+    let away = 3 * S
+    ctx.saveGState()
+    ctx.setShadow(offset: CGSize(width: away, height: indigoShadow.dy * scale), blur: indigoShadow.blur * scale, color: color(fill, opacity))
+    ctx.addPath(roundedRect(window.offsetBy(dx: -away, dy: 0), radius)); ctx.setFillColor(color(0x000000)); ctx.fillPath()
+    ctx.restoreGState()
+}
+
+/// A flat white active window over a muted and slightly blurred one: the depth comes from the soft shadows only.
+func drawIndigo(_ ctx: CGContext, _ c: IndigoColors) {
+    let canvas = CGRect(x: 0, y: 0, width: S, height: S)
+    drawTileShadow(ctx)
+    ctx.saveGState()
+    ctx.addPath(tilePath); ctx.clip()
+    drawGradient(ctx, (c.top, c.bottom))
+    drawShadow(ctx, of: indigoBack, radius: indigoRadius, c.shadow, opacity: indigoShadow.back)
+    ctx.draw(blurred([indigoBack], radius: indigoRadius, c.back, sigma: indigoBlur), in: canvas)
+    ctx.draw(blurred(titleDots(indigoBack), radius: 21, c.backDots, sigma: indigoBlur), in: canvas)
+    drawShadow(ctx, of: indigoFront, radius: indigoRadius, c.shadow, opacity: indigoShadow.front)
+    ctx.addPath(roundedRect(indigoFront, indigoRadius)); ctx.setFillColor(color(c.front)); ctx.fillPath()
+    for d in titleDots(indigoFront) { ctx.addEllipse(in: d) }
+    ctx.setFillColor(color(c.dots)); ctx.fillPath()
+    ctx.restoreGState()
+}
+
 // MARK: - Variants
 
 /// An off-center cascade with one veil: a background window peeks out at the top left of the bright
@@ -266,20 +328,17 @@ func drawDimmer(_ ctx: CGContext) {
     drawBrightWindow(ctx, rect(center: CGPoint(x: center.x, y: center.y + 20), 250, 185), radius: 26)
 }
 
-/// fullBleed: artwork for the Icon Composer format. The tile fills the whole canvas as a plain square
-/// (macOS masks it to the icon shape), without our own rounded corners and shadow.
-func render(_ variant: String, theme: String, fullBleed: Bool = false) -> CGImage {
+func newContext() -> CGContext {
+    CGContext(data: nil, width: Int(S), height: Int(S), bitsPerComponent: 8, bytesPerRow: 0,
+              space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+}
+
+func render(_ variant: String, theme: String) -> CGImage {
     T = theme == "dark" ? darkTheme : lightTheme
     grainSeed = SeededRandom(state: 1)
-    let ctx = CGContext(data: nil, width: Int(S), height: Int(S), bitsPerComponent: 8, bytesPerRow: 0,
-                        space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    tilePath = fullBleed ? CGPath(rect: tile, transform: nil) : roundedRect(tile, 185)
-    if fullBleed {
-        let k = S / tile.width
-        ctx.scaleBy(x: k, y: k)
-        ctx.translateBy(x: -tile.minX, y: -tile.minY)
-    }
+    let ctx = newContext()
     switch variant {
+    case "indigo": drawIndigo(ctx, theme == "dark" ? indigoDark : indigoLight)
     case "veil": drawVeilVariant(ctx)
     case "dimmer": drawDimmer(ctx)
     default: drawCascade(ctx)
@@ -311,71 +370,104 @@ if args.count >= 3, args[1] == "--preview" {
     exit(0)
 }
 
-// The resources are made for the current variant and theme only: the layered icon below is drawn for it alone (the
-// other variants are for comparison, see --preview).
+// The resources are made for the shipped variant only (the others are for comparison, see --preview).
 guard args.count <= 1 else {
     print("Usage: make-icon.swift <root>   or   make-icon.swift <root> --preview <dir>")
-    print("The icon resources are made for \(current.variant) \(current.theme) only; see the other variants with --preview.")
+    print("The icon resources are made for the indigo variant only; see the other variants with --preview.")
     exit(1)
 }
-let variant = current.variant, theme = current.theme
 let resources = root.appendingPathComponent("Resources")
 
-// Icon Composer icon, built the way the HIG asks for macOS 27: square, unmasked vector layers on a
-// background fill, with no baked-in shadows, glows, blur or texture. The system adds Liquid Glass
-// (specular highlights, refraction, translucency, shadows) and derives the clear and tinted looks.
-//   back   the dimmed background window (lower opacity = the dim layer)
-//   front  the bright active window, title bar dots cut out
-// Both windows keep the cascade proportions of the menu bar icon: 4:3, offset by a quarter of the width.
+// Icon Composer icon: square, unmasked layers on a background fill; the system masks them to the icon shape.
+//   front, dots       the active window and its title bar dots
+//   back, back-dots   the same for the window behind, blurred
+//   *-shadow          soft shadows of the windows. Drawn by us: the system gives a shadow only to Liquid Glass layers,
+//                     with glass edges around them, and the flat look is wanted here.
+// Colors are set for the dark style too, or the system would make the background black and the front window blue. In the
+// clear and tinted styles only brightness is left, so the back window is made translucent there to stay dimmer.
 let icon = resources.appendingPathComponent("AppIcon.icon")
 try? fm.removeItem(at: icon)
-try fm.createDirectory(at: icon.appendingPathComponent("Assets"), withIntermediateDirectories: true)
+let assets = icon.appendingPathComponent("Assets")
+try fm.createDirectory(at: assets, withIntermediateDirectories: true)
 
-let winW = 584.0, winH = 438.0, step = 146.0, winR = 66.0
-let groupX = 512 - (winW + step) / 2, groupY = 512 - (winH + step) / 2   // SVG: y grows downward
-func svgRoundedRect(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double) -> String {
-    "M\(x + r),\(y) H\(x + w - r) A\(r),\(r) 0 0 1 \(x + w),\(y + r) V\(y + h - r) A\(r),\(r) 0 0 1 \(x + w - r),\(y + h) "
-        + "H\(x + r) A\(r),\(r) 0 0 1 \(x),\(y + h - r) V\(y + r) A\(r),\(r) 0 0 1 \(x + r),\(y) Z"
+/// From the tile to the layer canvas, which the tile fills whole.
+let layerScale = S / tile.width
+func onCanvas(_ r: CGRect) -> CGRect {
+    CGRect(x: (r.minX - tile.minX) * layerScale, y: (r.minY - tile.minY) * layerScale,
+           width: r.width * layerScale, height: r.height * layerScale)
 }
-func svgCircle(_ cx: Double, _ cy: Double, _ r: Double) -> String {
-    "M\(cx - r),\(cy) A\(r),\(r) 0 1 0 \(cx + r),\(cy) A\(r),\(r) 0 1 0 \(cx - r),\(cy) Z"
+func num(_ v: CGFloat) -> String { String(format: "%.2f", Double(v)) }
+/// SVG path of a rounded rectangle (y grows downward there); a circle is one with the radius of half its side.
+func svgPath(_ tileRect: CGRect, _ tileRadius: CGFloat) -> String {
+    let c = onCanvas(tileRect), q = tileRadius * layerScale
+    let l = c.minX, r = c.maxX, t = S - c.maxY, b = S - c.minY
+    func arc(_ x: CGFloat, _ y: CGFloat) -> String { "A\(num(q)),\(num(q)) 0 0 1 \(num(x)),\(num(y))" }
+    return "M\(num(l + q)),\(num(t)) H\(num(r - q)) \(arc(r, t + q)) V\(num(b - q)) \(arc(r - q, b)) "
+        + "H\(num(l + q)) \(arc(l, b - q)) V\(num(t + q)) \(arc(l + q, t)) Z"
 }
-func svg(_ path: String, fill: String) -> String {
-    """
+func writeSVG(_ name: String, _ path: String, fill: UInt32) throws {
+    let svg = """
     <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-      <path fill="\(fill)" fill-rule="evenodd" d="\(path)"/>
+      <path fill="#\(String(format: "%06X", fill))" d="\(path)"/>
     </svg>
 
     """
+    try svg.write(to: assets.appendingPathComponent("\(name).svg"), atomically: true, encoding: .utf8)
 }
-let back = svgRoundedRect(groupX, groupY, winW, winH, winR)
-let fx = groupX + step, fy = groupY + step
-let dotR = 19.0, dotY = fy + 62, dots = (0..<3).map { svgCircle(fx + 70 + Double($0) * 58, dotY, dotR) }.joined(separator: " ")
-let front = svgRoundedRect(fx, fy, winW, winH, winR) + " " + dots
-try svg(back, fill: "#C9CED8").write(to: icon.appendingPathComponent("Assets/back.svg"), atomically: true, encoding: .utf8)
-try svg(front, fill: "#F7F3EA").write(to: icon.appendingPathComponent("Assets/front.svg"), atomically: true, encoding: .utf8)
+func writeShadow(_ name: String, of window: CGRect, opacity: CGFloat) throws {
+    let ctx = newContext()
+    drawShadow(ctx, of: onCanvas(window), radius: indigoRadius * layerScale, indigoLight.shadow, opacity: opacity, scale: layerScale)
+    try writePNG(ctx.makeImage()!, px: Int(S), to: assets.appendingPathComponent("\(name).png"))
+}
+func writeBlurred(_ name: String, _ shapes: [CGRect], radius: CGFloat, fill: UInt32) throws {
+    let image = blurred(shapes.map(onCanvas), radius: radius * layerScale, fill, sigma: indigoBlur * layerScale)
+    try writePNG(image, px: Int(S), to: assets.appendingPathComponent("\(name).png"))
+}
+try writeSVG("front", svgPath(indigoFront, indigoRadius), fill: indigoLight.front)
+try writeSVG("dots", titleDots(indigoFront).map { svgPath($0, $0.width / 2) }.joined(separator: " "), fill: indigoLight.dots)
+try writeBlurred("back", [indigoBack], radius: indigoRadius, fill: indigoLight.back)
+try writeBlurred("back-dots", titleDots(indigoBack), radius: 21, fill: indigoLight.backDots)
+try writeShadow("back-shadow", of: indigoBack, opacity: indigoShadow.back)
+try writeShadow("front-shadow", of: indigoFront, opacity: indigoShadow.front)
 
-func group(_ name: String, opacity: Double? = nil, translucency: Double) -> [String: Any] {
-    var layer: [String: Any] = ["name": name, "image-name": "\(name.lowercased()).svg", "glass": true]
-    if let opacity { layer["opacity"] = opacity }
-    return [
-        "name": name,
-        "layers": [layer],
-        "shadow": ["kind": "neutral", "opacity": 0.5],
-        "translucency": ["enabled": true, "value": translucency],
-    ]
+func iconColor(_ hex: UInt32) -> String {
+    let c = [16, 8, 0].map { String(format: "%.5f", Double((hex >> $0) & 0xFF) / 255) }
+    return "srgb:\(c.joined(separator: ",")),1.00000"
 }
+func byAppearance(_ light: Any, _ dark: Any) -> [[String: Any]] {
+    [["value": light], ["appearance": "dark", "value": dark]]
+}
+func layer(_ file: String, _ fill: KeyPath<IndigoColors, UInt32>, tintedOpacity: Double? = nil) -> [String: Any] {
+    var layer: [String: Any] = [
+        "name": (file as NSString).deletingPathExtension, "image-name": file, "glass": false,
+        "fill-specializations": byAppearance(["solid": iconColor(indigoLight[keyPath: fill])],
+                                             ["solid": iconColor(indigoDark[keyPath: fill])]),
+    ]
+    // "tinted" covers both the tinted and the clear styles.
+    if let tintedOpacity {
+        layer["opacity-specializations"] = [["value": 1], ["appearance": "tinted", "value": tintedOpacity]] as [[String: Any]]
+    }
+    return layer
+}
+func group(_ name: String, _ layers: [[String: Any]]) -> [String: Any] {
+    ["name": name, "layers": layers, "shadow": ["kind": "neutral", "opacity": 0.5],
+     "translucency": ["enabled": false, "value": 0.5]]
+}
+func gradient(_ c: IndigoColors) -> [String: Any] { ["linear-gradient": [iconColor(c.top), iconColor(c.bottom)]] }
 let iconJSON: [String: Any] = [
-    // Dark graphite: the shipped look is dark in every appearance.
-    "fill": ["linear-gradient": ["srgb:0.21176,0.23137,0.27843,1.00000", "srgb:0.07059,0.07843,0.09412,1.00000"]],
-    "groups": [group("Front", translucency: 0.15), group("Back", opacity: 0.55, translucency: 0.5)],
+    "fill-specializations": byAppearance(gradient(indigoLight), gradient(indigoDark)),
+    "groups": [
+        group("Front", [layer("dots.svg", \.dots), layer("front.svg", \.front), layer("front-shadow.png", \.shadow)]),
+        group("Back", [layer("back-dots.png", \.backDots, tintedOpacity: 0.45), layer("back.png", \.back, tintedOpacity: 0.45),
+                       layer("back-shadow.png", \.shadow)]),
+    ],
     "supported-platforms": ["squares": ["macOS"]],
 ]
 try JSONSerialization.data(withJSONObject: iconJSON, options: [.prettyPrinted, .sortedKeys])
     .write(to: icon.appendingPathComponent("icon.json"))
 
 // Fallback .icns for builds without Xcode: the system's own rendering of the layered icon when actool
-// is available, otherwise the flat drawing of the variant.
+// is available, otherwise the flat drawing.
 let tmpOut = fm.temporaryDirectory.appendingPathComponent("AppIconCompiled")
 try? fm.removeItem(at: tmpOut)
 try fm.createDirectory(at: tmpOut, withIntermediateDirectories: true)
@@ -394,10 +486,10 @@ let icnsOut = resources.appendingPathComponent("AppIcon.icns")
 if actool.terminationStatus == 0, fm.fileExists(atPath: compiledIcns.path) {
     try? fm.removeItem(at: icnsOut)
     try fm.copyItem(at: compiledIcns, to: icnsOut)
-    print("Done (layered \(variant)): \(resources.path)")
+    print("Done (layered): \(resources.path)")
     exit(0)
 }
-let master = render(variant, theme: theme)
+let master = render("indigo", theme: "light")
 let tmpset = fm.temporaryDirectory.appendingPathComponent("AppIcon.iconset")
 try? fm.removeItem(at: tmpset)
 try fm.createDirectory(at: tmpset, withIntermediateDirectories: true)
@@ -413,4 +505,4 @@ guard p.terminationStatus == 0 else {
     print("iconutil failed")
     exit(1)
 }
-print("Done (layered \(variant); flat .icns, no actool): \(resources.path)")
+print("Done (layered; flat .icns, no actool): \(resources.path)")

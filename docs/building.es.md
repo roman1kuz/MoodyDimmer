@@ -30,20 +30,22 @@ vuelva a preguntar; hasta que respondas, la compilación espera.
 
 ## Icono de la app
 
-El icono de la app (oscuro) se genera desde código. Después de editar `scripts/make-icon.swift`, vuelve a generarlo:
+El icono de la app se genera desde código. Después de editar `scripts/make-icon.swift`, vuelve a generarlo:
 
 ```sh
 swift scripts/make-icon.swift "$PWD"                                 # → Resources/AppIcon.icon y AppIcon.icns
 swift scripts/make-icon.swift "$PWD" --preview "$PWD/Design/AppIcon"  # vistas previas de todas las variantes
 ```
 
-El generador conserva varias variantes (cascade, veil, dimmer), cada una en tema claro y oscuro. Sus vistas previas
-están en `Design/AppIcon`.
+El generador conserva varias variantes, cada una en tema claro y oscuro: indigo (la que se distribuye), cascade, veil y
+dimmer. Sus vistas previas están en `Design/AppIcon`.
 
-El icono que se distribuye, `Resources/AppIcon.icon`, sigue las pautas de macOS 27: capas vectoriales cuadradas (la
-ventana trasera oscurecida y la delantera iluminada) sobre un relleno en degradado, sin sombras, brillos ni texturas
-integrados. macOS añade Liquid Glass y genera las versiones transparente y tintada. La compilación lo procesa con
-`actool` de Xcode; sin Xcode usa `AppIcon.icns` (la representación del sistema del mismo icono).
+El icono que se distribuye, `Resources/AppIcon.icon`, está en el formato de Icon Composer: capas planas y cuadradas (la
+ventana trasera atenuada y algo desenfocada, la delantera blanca y nítida, y sus sombras suaves) sobre un degradado de
+lila a índigo, que macOS recorta con la forma del icono. El estilo oscuro tiene sus propios colores, más profundos.
+macOS genera los estilos transparente y tintado; en ellos la ventana trasera es translúcida para que siga más tenue que
+la delantera. La compilación procesa el icono con `actool` de Xcode; sin Xcode usa `AppIcon.icns` (la representación del
+sistema del mismo icono).
 
 ## Publicaciones
 

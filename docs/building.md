@@ -29,20 +29,21 @@ until you answer, the build waits.
 
 ## App icon
 
-The app icon (dark) is generated from code. After editing `scripts/make-icon.swift`, regenerate it:
+The app icon is generated from code. After editing `scripts/make-icon.swift`, regenerate it:
 
 ```sh
 swift scripts/make-icon.swift "$PWD"                                 # → Resources/AppIcon.icon and AppIcon.icns
 swift scripts/make-icon.swift "$PWD" --preview "$PWD/Design/AppIcon"  # previews of every variant
 ```
 
-The generator keeps several variants (cascade, veil, dimmer), each in a light and a dark theme. Their previews are in
-`Design/AppIcon`.
+The generator keeps several variants, each in a light and a dark theme: indigo (the shipped one), cascade, veil and
+dimmer. Their previews are in `Design/AppIcon`.
 
-The shipped icon, `Resources/AppIcon.icon`, follows the macOS 27 guidelines: square vector layers (the dimmed back
-window and the bright front window) on a gradient fill, with no baked-in shadows, glows or texture. macOS adds Liquid
-Glass and derives the clear and tinted looks. The build compiles it with Xcode's `actool`; without Xcode it uses
-`AppIcon.icns` (the system rendering of the same icon).
+The shipped icon, `Resources/AppIcon.icon`, is in the Icon Composer format: flat square layers (the muted and slightly
+blurred back window, the sharp white front window and their soft shadows) on a gradient from lilac to indigo, which
+macOS masks to the icon shape. The dark style has its own deeper colors. macOS derives the clear and tinted styles
+itself; the back window is made translucent there so that it stays dimmer than the front one. The build compiles the
+icon with Xcode's `actool`; without Xcode it uses `AppIcon.icns` (the system rendering of the same icon).
 
 ## Releases
 
