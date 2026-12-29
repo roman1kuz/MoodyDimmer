@@ -10,9 +10,12 @@
 - With several displays each one has its own bright window: the active window on its display, and on every other
   display the top window mostly on it. Each overlay goes below its own display's window, and the window list is read
   once for all of them.
-- In *All App Windows* mode the overlay has holes cut out for the app's other windows (a `CAShapeLayer` mask). Another
-  app's window lying over one of those windows (between the app's windows) gets a hole too, for its whole visible
-  part, so it doesn't sit like a dark patch on the bright windows.
+- In *All App Windows* mode the app's other windows stay bright too, and so does another app's window lying over one of
+  them (between the app's windows), so it doesn't sit like a dark patch on them. The overlay goes below the lowest of
+  the bright windows that follow each other. Windows tiled with the active one are handled the same way.
+- A hole in the overlay (a `CAShapeLayer` mask) is cut only for a bright window with a dimmed one above it, for example
+  when another app's window stands aside without covering it: macOS doesn't let an app reorder other apps' windows
+  without raising them. Holes follow the real corner radius of each window (SkyLight, `SLSWindowIteratorGetCornerRadii`).
 - On a focus change the overlay isn't swapped or faded as a whole: only its mask animates, in the areas of the
   windows that brighten or dim. The rest of the screen keeps exactly the same dimming and blur throughout.
 - Before the overlay is moved below a window, the app checks that the window is still on screen. Ordering below a
@@ -111,7 +114,8 @@ signing certificate, see [building.md](building.md)).
 
 ## Limitations
 
-- The corner radius of the holes is approximate (`FocusTracker.holeCornerRadius`).
+- If macOS doesn't tell the corner radius of a window, its hole uses a typical one
+  (`FocusTracker.defaultCornerRadius`).
 - The blur radius is set through the internal `CABackdropLayer` of `NSVisualEffectView` (the `gaussianBlur` filter).
   This structure is undocumented. If a future macOS changes it, the app falls back on its own to setting blur
   strength through layer opacity.

@@ -10,10 +10,14 @@
 - Con varias pantallas cada una tiene su propia ventana iluminada: la ventana activa en su pantalla y, en las demás,
   la ventana superior que está mayormente en ella. Cada superposición se coloca bajo la ventana de su pantalla, y la
   lista de ventanas se lee una sola vez para todas.
-- En el modo *Todas las ventanas de la app*, la superposición tiene huecos recortados para las demás ventanas de la
-  app (una máscara `CAShapeLayer`). Una ventana de otra app que quede sobre una de ellas (entre las ventanas de la
-  app) también recibe un hueco, en toda su parte visible, para que no parezca un parche oscuro sobre las ventanas
-  iluminadas.
+- En el modo *Todas las ventanas de la app* también siguen iluminadas las demás ventanas de la app y la ventana de otra
+  app que quede sobre una de ellas (entre las ventanas de la app), para que no parezca un parche oscuro. La
+  superposición se coloca debajo de la más baja de las ventanas iluminadas consecutivas. Las ventanas en mosaico con la
+  activa se tratan igual.
+- Solo se recorta un hueco en la superposición (una máscara `CAShapeLayer`) para una ventana iluminada que tiene encima
+  otra oscurecida, por ejemplo cuando la ventana de otra app está a un lado sin taparla: macOS no permite reordenar las
+  ventanas de otras apps sin traerlas al frente. El hueco sigue el radio real de las esquinas de cada ventana
+  (SkyLight, `SLSWindowIteratorGetCornerRadii`).
 - Al cambiar el foco, la superposición no se sustituye ni se desvanece entera: solo se anima su máscara, en las zonas
   de las ventanas que se iluminan u oscurecen. El resto de la pantalla mantiene exactamente el mismo oscurecimiento y
   desenfoque todo el tiempo.
@@ -121,7 +125,8 @@ sin el certificado de firma, ver [building.es.md](building.es.md)).
 
 ## Limitaciones
 
-- El radio de las esquinas de los huecos es aproximado (`FocusTracker.holeCornerRadius`).
+- Si macOS no indica el radio de las esquinas de una ventana, su hueco usa uno típico
+  (`FocusTracker.defaultCornerRadius`).
 - El radio del desenfoque se ajusta a través de la `CABackdropLayer` interna de `NSVisualEffectView` (el filtro
   `gaussianBlur`). Esta estructura no está documentada. Si una futura versión de macOS la cambia, la app pasa sola a
   ajustar la intensidad del desenfoque mediante la opacidad de la capa.

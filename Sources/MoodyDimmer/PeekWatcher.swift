@@ -127,7 +127,7 @@ final class PeekWatcher {
             return true
         }
         let activePID = snapshot.first(where: { $0.id == target.topID })?.pid
-        if window.pid == activePID, target.holes?.contains(p) == true { return true }
+        if window.pid == activePID, target.otherBright?.contains(p) == true { return true }
         return staleTarget()
     }
 
