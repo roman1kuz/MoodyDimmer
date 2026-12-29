@@ -42,11 +42,11 @@ struct FocusTarget: Equatable {
     /// Windows currently above our overlay, so bright whatever we thought (e.g. a just-launched app's window that
     /// appeared before we knew about it). nil when the overlay isn't on screen. Global Cocoa coordinates.
     let aboveOverlay: CGPath?
-    /// A window that this target doesn't keep bright lies between the top window and our overlay (e.g. a window that
-    /// appeared without its app becoming active): putting the overlay below the top window will dim it. Told by
-    /// window numbers: comparing aboveOverlay with brightRegion would see one where rounded corners of the bright
+    /// The windows between the top window and our overlay that this target doesn't keep bright (the window that was
+    /// active before, or one that appeared without its app becoming active): putting the overlay below the top window
+    /// will dim them. nil when there are none. Global Cocoa coordinates. Told by window numbers: comparing aboveOverlay with brightRegion would see one where rounded corners of the bright
     /// windows cross, as the path operations leave slivers there (up to about 12×12 pt).
-    let otherWindowsAbove: Bool
+    let dimming: CGPath?
     /// The dimmed window the pointer rests on (Highlight Window Under Pointer): the effect moves below it, so it and
     /// every window above it are bright. peekRegion is its visible part (minus windows on top of it), global Cocoa
     /// coordinates: the pointer has to stay there.
@@ -935,12 +935,13 @@ final class FocusTracker {
 
         // Windows above our overlay (everything before it in the front-to-back list).
         var above: CGMutablePath? = CGMutablePath()
-        var aboveWindows: [CGWindowID] = []
+        var aboveWindows: [(id: CGWindowID, path: CGPath)] = []
         for w in windows {
             if w.owner == ownPID { break }
             guard let rect = w.rect else { continue }
-            aboveWindows.append(w.id)
-            above?.addPath(CGPath(roundedRect: rect, cornerWidth: holeCornerRadius, cornerHeight: holeCornerRadius, transform: nil))
+            let path = CGPath(roundedRect: rect, cornerWidth: holeCornerRadius, cornerHeight: holeCornerRadius, transform: nil)
+            aboveWindows.append((w.id, path))
+            above?.addPath(path)
         }
         if !windows.contains(where: { $0.owner == ownPID }) {
             above = nil  // the overlay isn't on screen
@@ -1126,14 +1127,19 @@ final class FocusTracker {
         // dims them. (Windows above the top window stay above the overlay whatever happens.)
         var brightSet = Set(brightIDs)
         if peekID != nil { brightSet.formUnion(revealedIDs) }
-        let otherAbove = above != nil && aboveWindows.drop { $0 != topID }.dropFirst().contains { !brightSet.contains($0) }
+        var dimming: CGPath?
+        if above != nil {
+            for w in aboveWindows.drop(while: { $0.id != topID }).dropFirst() where !brightSet.contains(w.id) {
+                dimming = dimming.map { $0.union(w.path) } ?? w.path
+            }
+        }
         return FocusTarget(topID: topID, orderBelowID: peekID != nil ? peekLowest ?? topID : topID, holes: holes,
                            brightIDs: brightIDs,
                            fullscreenScreens: fullscreen,
                            activeScreen: activeScreen,
                            orderOK: (peekID != nil ? peekOrderOK : orderOK) || fullscreen.contains(where: screens.contains),
                            coveredByOverlay: peekID != nil ? peekCovered : overlayAbove, brightRegion: bright, activeRegion: active,
-                           aboveOverlay: above, otherWindowsAbove: otherAbove,
+                           aboveOverlay: above, dimming: dimming,
                            peekID: peekID, peekRegion: peekRegion, signature: signature)
     }
 

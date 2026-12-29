@@ -134,7 +134,7 @@ final class OverlayController {
 
     /// Each display has its own target (its own top window), and its overlay sits right below that window.
     /// With `replay`, overlays that already show the target are left alone: what it says about the windows above
-    /// them (otherWindowsAbove) was true when it was built, and acting on it again would replay the change to its
+    /// them (dimming) was true when it was built, and acting on it again would replay the change to its
     /// top window, flashing the window that was active before.
     private func show(_ target: FocusTarget, duration d: TimeInterval, replay: Bool = false) {
         for s in screens {
@@ -214,10 +214,13 @@ final class OverlayController {
 
         if !t.coveredByOverlay {
             // The new window rose above the overlay (a click, ⌘Tab) and is bright at once. The overlay moves
-            // below it; the old windows dim and the new app's other windows brighten.
-            fadeIn = oldBright.subtracting(t.brightRegion)
+            // below it; the old windows dim and the new app's other windows brighten. The old windows dim under the
+            // new one too, and the background there stays dimmed: a window that's opening is drawn a little smaller
+            // than its frame for a moment, and whatever is bright below it would show around its edges.
+            let dimming = t.aboveOverlay == nil ? oldBright : t.dimming.map { oldHoles.union($0) } ?? oldHoles
+            fadeIn = dimming.subtracting(newHoles)
             fadeOut = newHoles.subtracting(oldBright)
-            fixed = full.subtracting(oldBright).subtracting(newHoles)
+            fixed = full.subtracting(dimming).subtracting(newHoles)
             before = { [weak self] in self?.orderBelow(w, t.orderBelowID) }
             after = { w.effectView.setMask(final) }
         } else {
@@ -276,7 +279,7 @@ final class OverlayController {
     }
 
     /// Windows other than the target's bright ones lie above the overlay.
-    private func hasOtherWindowsAbove(_ t: FocusTarget) -> Bool { t.otherWindowsAbove }
+    private func hasOtherWindowsAbove(_ t: FocusTarget) -> Bool { t.dimming != nil }
 
     private func hideAll(duration d: TimeInterval) {
         for s in screens { hide(s, duration: d) }
